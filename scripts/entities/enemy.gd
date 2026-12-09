@@ -12,6 +12,8 @@ var enemy_id: String = "goblin_scout"
 var display_name: String = "Goblin"
 var max_hp: float = 60.0
 var hp: float = 60.0
+var max_shield: float = 0.0
+var shield: float = 0.0
 var base_speed: float = 95.0
 var armor: float = 0.0
 var slow_resist: float = 0.0
@@ -80,6 +82,14 @@ func setup(p_id: String, waypoints: Array[Vector2], wave_scale: float, gs: GameS
 	display_name = cfg["name"]
 	max_hp = float(cfg["hp"]) * wave_scale
 	hp = max_hp
+	var shield_ratio: float = float(cfg.get("shield_ratio", 0.0))
+	if shield_ratio <= 0.0:
+		if bool(cfg["boss"]):
+			shield_ratio = 0.24
+		elif p_id in ["dark_knight", "frost_lich", "obsidian_brute", "ice_troll", "iron_warden", "storm_gargoyle"]:
+			shield_ratio = 0.28
+	max_shield = max_hp * shield_ratio
+	shield = max_shield
 	base_speed = float(cfg["speed"])
 	armor = float(cfg["armor"])
 	slow_resist = float(cfg.get("slow_resist", 0.0))
@@ -135,9 +145,17 @@ func setup(p_id: String, waypoints: Array[Vector2], wave_scale: float, gs: GameS
 	_sprite.position = Vector2(0.0, -_sprite_height * 0.46 - (36.0 if is_flying else 0.0))
 
 	if _hit_shader == null:
-		_hit_shader = load("res://shaders/hit_flash.gdshader")
+		_hit_shader = load("res://shaders/entity_outline.gdshader")
 	_shader_mat = ShaderMaterial.new()
 	_shader_mat.shader = _hit_shader
+	if is_boss:
+		_shader_mat.set_shader_parameter("outline_strength", 0.92)
+		_shader_mat.set_shader_parameter("outline_px", 3.2)
+		_shader_mat.set_shader_parameter("outline_color", Color(0.36, 0.92, 1.0) if boss_skill == "frost_nova" else Color(1.0, 0.34, 0.16))
+	elif max_shield > 0.0:
+		_shader_mat.set_shader_parameter("outline_strength", 0.72)
+		_shader_mat.set_shader_parameter("outline_px", 2.2)
+		_shader_mat.set_shader_parameter("outline_color", Color(0.45, 0.84, 1.0))
 	_sprite.material = _shader_mat
 	add_child(_sprite)
 
@@ -425,8 +443,18 @@ func take_damage(raw_dmg: float, armor_pierce: float = 0.0, dmg_tag: String = "n
 		is_crit = true
 		dmg *= 1.85
 
-	var actual_dmg := minf(hp, dmg)
-	hp -= dmg
+	var actual_dmg := minf(hp + shield, dmg)
+	if shield > 0.0:
+		var absorbed := minf(shield, dmg)
+		shield -= absorbed
+		var rem := dmg - absorbed
+		if shield <= 0.0 and _vfx_parent != null:
+			VfxBurst.spawn_ring(_vfx_parent, position + Vector2(0, -_sprite_height * 0.45), 62.0, Color(0.48, 0.88, 1.0, 0.92), 0.30, 4.0)
+			if not is_boss:
+				_shader_mat.set_shader_parameter("outline_strength", 0.0)
+		hp -= rem
+	else:
+		hp -= dmg
 	if source_tower != null and is_instance_valid(source_tower):
 		source_tower.record_damage(actual_dmg, hp <= 0.0)
 
@@ -453,7 +481,11 @@ func take_damage(raw_dmg: float, armor_pierce: float = 0.0, dmg_tag: String = "n
 		is_dead = true
 		var reward := maxi(1, int(round(float(gold_reward) * _game_state.gold_mult)))
 		if _vfx_parent != null:
-			VfxBurst.spawn_death_collapse(_vfx_parent, position, _single_tex, _death_scale, _sprite.flip_h, _base_tint, _sprite_height)
+			var dcol := Color(1.0, 0.54, 0.14)
+			if slow_timer > 0.0: dcol = Color(0.36, 0.92, 1.0)
+			elif acid_timer > 0.0: dcol = Color(0.48, 1.0, 0.26)
+			elif dmg_tag == "lightning": dcol = Color(0.62, 0.84, 1.0)
+			VfxBurst.spawn_death_collapse(_vfx_parent, position, _single_tex, _death_scale, _sprite.flip_h, _base_tint, _sprite_height, dcol)
 			VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -16), "+%dg" % reward, Color(1.0, 0.88, 0.28), 18, false)
 		if is_boss and _game_state.save_mgr != null:
 			_game_state.save_mgr.try_unlock_achievement("boss_slayer")
@@ -471,6 +503,9 @@ func _draw() -> void:
 	draw_rect(Rect2(-bar_w * 0.5, y_top, bar_w, bar_h), Color(0.18, 0.08, 0.08, 0.95))
 	var fill_col := Color(0.98, 0.22, 0.20) if is_boss else Color(0.28, 0.88, 0.34).lerp(Color(0.95, 0.25, 0.22), 1.0 - ratio)
 	draw_rect(Rect2(-bar_w * 0.5, y_top, bar_w * ratio, bar_h), fill_col)
+	if shield > 0.0 and max_shield > 0.0:
+		var s_ratio := clampf(shield / max_shield, 0.0, 1.0)
+		draw_rect(Rect2(-bar_w * 0.5, y_top - 4.0, bar_w * s_ratio, 3.2), Color(0.46, 0.88, 1.0, 0.96))
 
 	var pip_x := -14.0
 	if armor >= 0.30 and acid_timer <= 0.0:

@@ -116,7 +116,8 @@ func close_all() -> void:
 	_pause_overlay.visible = false
 	if _toast_panel != null:
 		_toast_panel.visible = false
-	get_tree().paused = false
+	if is_inside_tree():
+		get_tree().paused = false
 
 func hide_toast() -> void:
 	if _toast_panel != null:

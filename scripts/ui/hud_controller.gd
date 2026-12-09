@@ -155,51 +155,92 @@ func _build_ui() -> void:
 	root.add_child(radial_wheel)
 
 	# =========================================================================
-	# 1. TOP SLIM BAR
+	# 1. TOP MEDIEVAL FORGED-IRON & GOLD HUD BAR (Package #3 Overhaul!)
 	# =========================================================================
 	_top_bar = PanelContainer.new()
 	_top_bar.anchor_left = 0.0; _top_bar.anchor_right = 1.0
 	_top_bar.offset_left = 12; _top_bar.offset_right = -12
-	_top_bar.offset_top = 8; _top_bar.offset_bottom = 66
-	_top_bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.10, 0.09, 0.08, 0.92), Color(0.68, 0.54, 0.28, 0.9), 2, 12))
+	_top_bar.offset_top = 8; _top_bar.offset_bottom = 70
+	var top_st := _make_panel_style(Color(0.11, 0.09, 0.08, 0.95), Color(0.88, 0.68, 0.28, 0.98), 3, 14)
+	top_st.border_width_bottom = 4
+	top_st.shadow_size = 10
+	_top_bar.add_theme_stylebox_override("panel", top_st)
 	root.add_child(_top_bar)
 
 	var top_h := HBoxContainer.new()
-	top_h.add_theme_constant_override("separation", 6)
+	top_h.add_theme_constant_override("separation", 8)
 	_top_bar.add_child(top_h)
 
 	var btn_reg := Button.new()
 	btn_reg.text = "BÖLGELER"
-	btn_reg.custom_minimum_size = Vector2(88, 40)
-	_style_button(btn_reg, Color(0.20, 0.28, 0.18), Color(0.28, 0.40, 0.24), Color(0.62, 0.90, 0.48), 12)
+	btn_reg.custom_minimum_size = Vector2(92, 42)
+	_style_button(btn_reg, Color(0.20, 0.28, 0.16), Color(0.28, 0.42, 0.22), Color(0.76, 0.90, 0.46), 12)
 	btn_reg.pressed.connect(func(): return_to_map_pressed.emit())
 	top_h.add_child(btn_reg)
 
+	# Lives Pill with Custom Ruby Heart Icon!
+	var lives_pill := PanelContainer.new()
+	lives_pill.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.09, 0.09, 0.95), Color(0.92, 0.38, 0.34), 2, 10))
+	top_h.add_child(lives_pill)
+	var lives_h := HBoxContainer.new()
+	lives_h.add_theme_constant_override("separation", 6)
+	lives_pill.add_child(lives_h)
+	var ic_heart := TextureRect.new()
+	ic_heart.texture = _get_icon("res://assets/sprites/ui/icon_heart.png")
+	ic_heart.custom_minimum_size = Vector2(28, 28)
+	ic_heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic_heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	lives_h.add_child(ic_heart)
 	_lbl_lives = Label.new()
 	_lbl_lives.add_theme_font_size_override("font_size", 18)
-	_lbl_lives.add_theme_color_override("font_color", Color(1.0, 0.44, 0.42))
-	top_h.add_child(_lbl_lives)
+	_lbl_lives.add_theme_color_override("font_color", Color(1.0, 0.88, 0.86))
+	lives_h.add_child(_lbl_lives)
 
+	# Gold Pill with Custom Gold Coin Pouch Icon!
+	var gold_pill := PanelContainer.new()
+	gold_pill.add_theme_stylebox_override("panel", _make_panel_style(Color(0.22, 0.17, 0.07, 0.95), Color(0.98, 0.78, 0.26), 2, 10))
+	top_h.add_child(gold_pill)
+	var gold_h := HBoxContainer.new()
+	gold_h.add_theme_constant_override("separation", 6)
+	gold_pill.add_child(gold_h)
+	var ic_gold := TextureRect.new()
+	ic_gold.texture = _get_icon("res://assets/sprites/ui/icon_gold.png")
+	ic_gold.custom_minimum_size = Vector2(28, 28)
+	ic_gold.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic_gold.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	gold_h.add_child(ic_gold)
 	_lbl_gold = Label.new()
 	_lbl_gold.add_theme_font_size_override("font_size", 18)
-	_lbl_gold.add_theme_color_override("font_color", Color(1.0, 0.86, 0.26))
-	top_h.add_child(_lbl_gold)
+	_lbl_gold.add_theme_color_override("font_color", Color(1.0, 0.90, 0.34))
+	gold_h.add_child(_lbl_gold)
 
-	top_h.add_child(VSeparator.new())
+	# Wave Banner Pill with Heraldic Shield Icon!
+	var wave_pill := PanelContainer.new()
+	wave_pill.add_theme_stylebox_override("panel", _make_panel_style(Color(0.18, 0.12, 0.10, 0.95), Color(0.84, 0.64, 0.28), 2, 10))
+	top_h.add_child(wave_pill)
+	var wave_row := HBoxContainer.new()
+	wave_row.add_theme_constant_override("separation", 6)
+	wave_pill.add_child(wave_row)
+	var ic_wave := TextureRect.new()
+	ic_wave.texture = _get_icon("res://assets/sprites/ui/icon_wave.png")
+	ic_wave.custom_minimum_size = Vector2(28, 28)
+	ic_wave.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic_wave.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	wave_row.add_child(ic_wave)
 
 	var wave_box := VBoxContainer.new()
 	wave_box.add_theme_constant_override("separation", 0)
 	wave_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	top_h.add_child(wave_box)
+	wave_row.add_child(wave_box)
 
 	_lbl_wave = Label.new()
 	_lbl_wave.add_theme_font_size_override("font_size", 15)
-	_lbl_wave.add_theme_color_override("font_color", Color(0.98, 0.94, 0.84))
+	_lbl_wave.add_theme_color_override("font_color", Color(0.99, 0.95, 0.84))
 	wave_box.add_child(_lbl_wave)
 
 	_lbl_wave_title = Label.new()
 	_lbl_wave_title.add_theme_font_size_override("font_size", 11)
-	_lbl_wave_title.add_theme_color_override("font_color", Color(0.80, 0.74, 0.58))
+	_lbl_wave_title.add_theme_color_override("font_color", Color(0.86, 0.78, 0.56))
 	wave_box.add_child(_lbl_wave_title)
 
 	var sp := Control.new()
@@ -309,14 +350,17 @@ func _build_ui() -> void:
 	_wave_banner.add_child(_wave_banner_lbl)
 
 	# =========================================================================
-	# 2. BOTTOM 9-TOWER DOCK
+	# 2. BOTTOM MEDIEVAL WOOD & GOLD 9-TOWER DOCK (Hover Lift + Element Gems!)
 	# =========================================================================
 	_bottom_dock = PanelContainer.new()
 	_bottom_dock.anchor_left = 0.5; _bottom_dock.anchor_right = 0.5
 	_bottom_dock.anchor_top = 1.0; _bottom_dock.anchor_bottom = 1.0
-	_bottom_dock.offset_left = -890; _bottom_dock.offset_right = 890
-	_bottom_dock.offset_top = -124; _bottom_dock.offset_bottom = -8
-	_bottom_dock.add_theme_stylebox_override("panel", _make_panel_style(Color(0.10, 0.09, 0.08, 0.93), Color(0.68, 0.54, 0.28, 0.92), 2, 14))
+	_bottom_dock.offset_left = -895; _bottom_dock.offset_right = 895
+	_bottom_dock.offset_top = -128; _bottom_dock.offset_bottom = -8
+	var dock_st := _make_panel_style(Color(0.11, 0.08, 0.06, 0.96), Color(0.88, 0.68, 0.28, 0.98), 3, 16)
+	dock_st.border_width_top = 4
+	dock_st.shadow_size = 12
+	_bottom_dock.add_theme_stylebox_override("panel", dock_st)
 	root.add_child(_bottom_dock)
 
 	var dock_h := HBoxContainer.new()
@@ -340,9 +384,16 @@ func _build_ui() -> void:
 		inner.add_theme_constant_override("separation", 6)
 		btn.add_child(inner)
 
+		# Element Corner Accent Strip
+		var gem := ColorRect.new()
+		gem.color = col
+		gem.custom_minimum_size = Vector2(5, 0)
+		gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(gem)
+
 		var icon_rect := TextureRect.new()
 		icon_rect.texture = _get_icon(tcfg["sprites"][0])
-		icon_rect.custom_minimum_size = Vector2(54, 72)
+		icon_rect.custom_minimum_size = Vector2(58, 68)
 		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -378,12 +429,19 @@ func _build_ui() -> void:
 
 		btn.button_down.connect(func(): tower_dock_drag_started.emit(tid))
 		btn.pressed.connect(func(): tower_build_selected.emit(tid))
+		btn.pivot_offset = Vector2(93, 49)
 		btn.mouse_entered.connect(func():
+			var tw := create_tween()
+			tw.tween_property(btn, "scale", Vector2(1.05, 1.05), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			var air_txt := "Kara + Hava" if bool(tcfg["targets_air"]) else ("Destek Aurası" if tid == "rune_tower" else "Sadece Kara")
 			var body := "%s\nMaliyet: %dg  |  Hedef: %s  |  Menzil: %d" % [tcfg["desc"], int(tcfg["cost"]), air_txt, int(tcfg["range"][0])]
 			_show_tooltip(tcfg["name"], body, col)
 		)
-		btn.mouse_exited.connect(_hide_tooltip)
+		btn.mouse_exited.connect(func():
+			var tw := create_tween()
+			tw.tween_property(btn, "scale", Vector2.ONE, 0.10)
+			_hide_tooltip()
+		)
 		dock_h.add_child(btn)
 		_tower_buttons[tid] = {"btn": btn, "cost_lbl": l_cost, "color": col}
 
@@ -1179,7 +1237,7 @@ func _on_synergies_changed(active: Array) -> void:
 		pill.add_child(lbl)
 
 func _on_gold_changed(gold: int) -> void:
-	_lbl_gold.text = "ALTIN: %dg" % gold
+	_lbl_gold.text = "%dg" % gold
 	for tid in _tower_buttons.keys():
 		var info: Dictionary = _tower_buttons[tid]
 		var cost: int = int(GameData.TOWERS[tid]["cost"])
@@ -1187,7 +1245,7 @@ func _on_gold_changed(gold: int) -> void:
 		lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.28) if gold >= cost else Color(0.95, 0.35, 0.30))
 
 func _on_lives_changed(lives: int, max_lives: int) -> void:
-	_lbl_lives.text = "CAN: %d/%d" % [lives, max_lives]
+	_lbl_lives.text = "%d/%d" % [lives, max_lives]
 
 func _on_wave_changed(wave_idx: int, total: int, title: String, active: bool) -> void:
 	_lbl_wave.text = "DALGA %d / %d" % [wave_idx, total]
@@ -1306,7 +1364,8 @@ func show_main_menu(vis: bool) -> void:
 		_end_overlay.visible = false
 		if radial_wheel != null: radial_wheel.close_wheel()
 		if modals != null: modals.close_all()
-		get_tree().paused = false
+		if is_inside_tree():
+			get_tree().paused = false
 
 func show_campaign_map(vis: bool) -> void:
 	_main_menu_overlay.visible = false

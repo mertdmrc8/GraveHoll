@@ -13,6 +13,9 @@ var _flight_dur: float = 0.3
 var _t: float = 0.0
 var _arc_height: float = 0.0
 var _spin_speed: float = 0.0
+var _base_sprite_scale := Vector2.ONE
+var _trail: Array[Vector2] = []
+var _trail_color := Color(1.0, 0.9, 0.6)
 var _sprite: Sprite2D
 var _game_state: GameState
 var _audio: AudioManager
@@ -46,16 +49,20 @@ func setup(p_tower_id: String, p_lvl: int, from_pos: Vector2, target: EnemyEntit
 
 	if tower_id in ["catapult_tower", "plague_catapult", "inferno_catapult"]:
 		_arc_height = clampf(dist * 0.38, 65.0, 160.0)
-		_spin_speed = 7.5
+		_spin_speed = 0.0 if tower_id == "inferno_catapult" else 7.2
 	elif tower_id in ["fire_tower", "acid_tower", "acid_inferno"]:
 		_arc_height = clampf(dist * 0.22, 35.0, 85.0)
-		_spin_speed = 6.0
+		_spin_speed = 0.0 if tower_id == "fire_tower" else 6.8
 	elif tower_id == "stone_outpost":
-		_arc_height = clampf(dist * 0.12, 16.0, 42.0)
-		_spin_speed = 9.0
+		_arc_height = clampf(dist * 0.14, 18.0, 44.0)
+		_spin_speed = 10.5
 	else:
 		_arc_height = 0.0
 		_spin_speed = 0.0
+
+	_trail_color = GameData.INFUSIONS[infused_id]["color"] if (not infused_id.is_empty() and GameData.INFUSIONS.has(infused_id)) else cfg["color"]
+	_trail.clear()
+	_trail.append(from_pos)
 
 	_sprite = Sprite2D.new()
 	if cfg.has("proj_sprite"):
@@ -64,22 +71,34 @@ func setup(p_tower_id: String, p_lvl: int, from_pos: Vector2, target: EnemyEntit
 			_tex_cache[sp_path] = load(sp_path)
 		var tex: Texture2D = _tex_cache[sp_path]
 		_sprite.texture = tex
-		var desired := 28.0
+		var desired := 34.0
 		match tower_id:
-			"catapult_tower", "plague_catapult": desired = 38.0
-			"fire_tower", "inferno_catapult": desired = 40.0
-			"ballista_tower", "storm_ballista", "frost_ballista": desired = 40.0
-			"stone_outpost": desired = 22.0
+			"catapult_tower": desired = 42.0
+			"plague_catapult": desired = 44.0
+			"inferno_catapult": desired = 48.0
+			"fire_tower": desired = 42.0
+			"ballista_tower", "storm_ballista", "frost_ballista": desired = 44.0
+			"ice_tower": desired = 38.0
+			"acid_tower", "acid_inferno": desired = 36.0
+			"arcane_citadel", "rune_tower": desired = 40.0
+			"stone_outpost": desired = 28.0
 		var sc := desired / maxf(1.0, float(maxi(tex.get_width(), tex.get_height())))
-		_sprite.scale = Vector2(sc, sc)
+		_base_sprite_scale = Vector2(sc, sc)
+		_sprite.scale = _base_sprite_scale
 		if tower_id == "plague_catapult":
-			_sprite.modulate = Color(0.55, 1.0, 0.35)
+			_sprite.modulate = Color(0.75, 1.0, 0.55)
+		elif tower_id == "acid_inferno":
+			_sprite.modulate = Color(1.0, 0.92, 0.45)
 		elif tower_id == "storm_ballista":
-			_sprite.modulate = Color(0.65, 0.92, 1.0)
+			_sprite.modulate = Color(0.65, 0.94, 1.0)
 		elif tower_id == "frost_ballista":
-			_sprite.modulate = Color(0.55, 0.96, 1.0)
+			_sprite.modulate = Color(0.85, 0.98, 1.0)
 		elif not infused_id.is_empty() and GameData.INFUSIONS.has(infused_id):
-			_sprite.modulate = Color.WHITE.lerp(GameData.INFUSIONS[infused_id]["color"], 0.55)
+			_sprite.modulate = Color.WHITE.lerp(GameData.INFUSIONS[infused_id]["color"], 0.45)
+		# Set initial aim angle immediately so even frame-1 is oriented cleanly!
+		var init_dir := (_target_pos - from_pos)
+		if init_dir.length_squared() > 1.0:
+			_sprite.rotation = init_dir.angle()
 	add_child(_sprite)
 
 func _process(delta: float) -> void:
@@ -92,6 +111,16 @@ func _process(delta: float) -> void:
 	var arc_y := -4.0 * _arc_height * p * (1.0 - p)
 	var prev_pos := position
 	position = linear_pos + Vector2(0.0, arc_y)
+
+	# Record smooth motion trail
+	_trail.append(position)
+	if _trail.size() > 9:
+		_trail.remove_at(0)
+
+	# 2.5D lob height scale-up at arc apex
+	if _arc_height > 20.0:
+		var apex_scale := 1.0 + 0.24 * sin(p * PI)
+		_sprite.scale = _base_sprite_scale * apex_scale
 
 	if _spin_speed > 0.0:
 		_sprite.rotation += _spin_speed * delta
@@ -107,29 +136,23 @@ func _process(delta: float) -> void:
 		queue_free()
 
 func _draw() -> void:
-	if not infused_id.is_empty() and GameData.INFUSIONS.has(infused_id):
-		var ic: Color = GameData.INFUSIONS[infused_id]["color"]
-		draw_circle(Vector2.ZERO, 14.0, Color(ic.r, ic.g, ic.b, 0.34))
-		if tower_id == "rune_tower":
-			draw_circle(Vector2.ZERO, 8.0, ic)
-			draw_circle(Vector2.ZERO, 4.0, Color.WHITE)
+	# Smooth tapered glowing elemental motion ribbon behind EVERY flying weapon!
+	var n := _trail.size()
+	if n >= 2:
+		var tc := _trail_color
+		for i in range(n - 1):
+			var frac := float(i + 1) / float(n)
+			var p0 := _trail[i] - position
+			var p1 := _trail[i + 1] - position
+			var w_outer := lerpf(2.0, 11.0, frac)
+			var w_core := lerpf(1.0, 4.5, frac)
+			draw_line(p0, p1, Color(tc.r, tc.g, tc.b, 0.48 * frac), w_outer, true)
+			draw_line(p0, p1, Color(1.0, 0.98, 0.90, 0.58 * frac * frac), w_core, true)
 
-	if tower_id == "ice_tower":
-		draw_circle(Vector2.ZERO, 12.0, Color(0.35, 0.85, 1.0, 0.45))
-		draw_circle(Vector2.ZERO, 7.5, Color(0.75, 0.96, 1.0))
-		draw_circle(Vector2.ZERO, 4.0, Color.WHITE)
-	elif tower_id == "acid_tower":
-		draw_circle(Vector2.ZERO, 13.0, Color(0.38, 0.95, 0.22, 0.45))
-		draw_circle(Vector2.ZERO, 8.5, Color(0.55, 1.0, 0.25))
-		draw_circle(Vector2(-2, -2), 3.2, Color(0.88, 1.0, 0.72))
-	elif tower_id == "acid_inferno":
-		draw_circle(Vector2.ZERO, 15.0, Color(1.0, 0.52, 0.14, 0.50))
-		draw_circle(Vector2.ZERO, 10.0, Color(0.55, 1.0, 0.24))
-		draw_circle(Vector2.ZERO, 5.0, Color(1.0, 0.92, 0.40))
-	elif tower_id == "arcane_citadel":
-		draw_circle(Vector2.ZERO, 12.0, Color(1.0, 0.84, 0.22, 0.52))
-		draw_circle(Vector2.ZERO, 7.0, Color(1.0, 0.96, 0.65))
-		draw_circle(Vector2.ZERO, 3.5, Color.WHITE)
+	# Subtle glowing weapon aura halo (behind crisp hand-painted weapon sprite)
+	var halo_col := _trail_color
+	var halo_r := 14.0 if tower_id in ["inferno_catapult", "plague_catapult", "fire_tower", "acid_inferno"] else 10.5
+	draw_circle(Vector2.ZERO, halo_r, Color(halo_col.r, halo_col.g, halo_col.b, 0.26))
 
 func _impact() -> void:
 	var cfg: Dictionary = GameData.TOWERS[tower_id]

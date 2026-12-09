@@ -15,12 +15,16 @@ var _weather: WeatherFx
 var _world: Node2D
 var _map_bg: Sprite2D
 var _pads_layer: Node2D
+var _road_chevrons: _RoadChevrons
 var _entities_layer: Node2D
 var _proj_layer: Node2D
 var _vfx_layer: Node2D
 var _preview_layer: _PlacementPreview
 var _portal_banner: _PortalWavePreview
 var _drag_ghost: Sprite2D
+var _atmo_mat: ShaderMaterial
+var _early_call_timer: float = 0.0
+const EARLY_CALL_WINDOW := 14.0
 
 # Active map geometry (dynamically switches for Single, Dual-Bridge, and Forked maps!)
 var _active_pads: Array[Vector2] = []
@@ -107,6 +111,10 @@ func _build_world() -> void:
 	_pads_layer.z_index = 2
 	_world.add_child(_pads_layer)
 
+	_road_chevrons = _RoadChevrons.new()
+	_road_chevrons.z_index = 3
+	_world.add_child(_road_chevrons)
+
 	_entities_layer = Node2D.new()
 	_world.add_child(_entities_layer)
 
@@ -140,6 +148,18 @@ func _build_world() -> void:
 	_drag_ghost.z_index = 115
 	_drag_ghost.modulate = Color(1.0, 1.0, 1.0, 0.78)
 	_world.add_child(_drag_ghost)
+
+	# Full-screen Atmospheric Biome Vignette & Color Grade Layer (Package #1!)
+	var atmo_layer := CanvasLayer.new()
+	atmo_layer.layer = 10
+	add_child(atmo_layer)
+	var atmo_rect := ColorRect.new()
+	atmo_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	atmo_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_atmo_mat = ShaderMaterial.new()
+	_atmo_mat.shader = load("res://shaders/atmosphere_grade.gdshader")
+	atmo_rect.material = _atmo_mat
+	atmo_layer.add_child(atmo_rect)
 
 func _apply_level_layout(lcfg: Dictionary) -> void:
 	var map_path: String = str(lcfg.get("map", "res://assets/sprites/map_valley.png"))
@@ -199,7 +219,29 @@ func _apply_level_layout(lcfg: Dictionary) -> void:
 	_castle_sprite.position = _active_castle_pos
 	_castle_sprite.z_index = int(_active_castle_pos.y / 10.0) + 5
 
-	_weather.set_weather(str(lcfg.get("weather", "sunny")))
+	var wmode: String = str(lcfg.get("weather", "sunny"))
+	_weather.set_weather(wmode, _active_portal_positions)
+	_road_chevrons.set_lanes(_active_lanes)
+	_road_chevrons.visible = true
+
+	if _atmo_mat != null:
+		match wmode:
+			"ash":
+				_atmo_mat.set_shader_parameter("vignette_strength", 0.34)
+				_atmo_mat.set_shader_parameter("vignette_color", Color(0.10, 0.03, 0.02, 1.0))
+				_atmo_mat.set_shader_parameter("ambient_wash", Color(1.0, 0.62, 0.28, 0.04))
+			"snow":
+				_atmo_mat.set_shader_parameter("vignette_strength", 0.26)
+				_atmo_mat.set_shader_parameter("vignette_color", Color(0.03, 0.08, 0.14, 1.0))
+				_atmo_mat.set_shader_parameter("ambient_wash", Color(0.68, 0.90, 1.0, 0.04))
+			"storm", "rain":
+				_atmo_mat.set_shader_parameter("vignette_strength", 0.32)
+				_atmo_mat.set_shader_parameter("vignette_color", Color(0.03, 0.04, 0.09, 1.0))
+				_atmo_mat.set_shader_parameter("ambient_wash", Color(0.55, 0.72, 0.96, 0.03))
+			_:
+				_atmo_mat.set_shader_parameter("vignette_strength", 0.22)
+				_atmo_mat.set_shader_parameter("vignette_color", Color(0.04, 0.06, 0.03, 1.0))
+				_atmo_mat.set_shader_parameter("ambient_wash", Color(1.0, 0.94, 0.74, 0.03))
 
 func _connect_hud() -> void:
 	_hud.level_selected.connect(_on_level_selected)
@@ -369,6 +411,7 @@ func _on_cycle_speed() -> void:
 func _deselect_tower() -> void:
 	if _selected_tower != null and is_instance_valid(_selected_tower):
 		_selected_tower.is_selected = false
+		_selected_tower._update_outline_shader()
 		_selected_tower.queue_redraw()
 	_selected_tower = null
 	_click_merge_source = null
@@ -382,6 +425,7 @@ func _select_tower(t: TowerEntity, open_wheel: bool = false) -> void:
 	_hud.highlight_trap("")
 	_selected_tower = t
 	_selected_tower.is_selected = true
+	_selected_tower._update_outline_shader()
 	_selected_tower.queue_redraw()
 	_refresh_selected_inspector()
 	if open_wheel:
@@ -531,25 +575,47 @@ func _execute_pad_drop(src_idx: int, dst_idx: int) -> void:
 func _refresh_portal_preview() -> void:
 	if _state.wave_active or _state.current_wave >= _state.level_waves_total:
 		_portal_banner.hide_preview()
+		_road_chevrons.visible = false
 		return
+	_road_chevrons.visible = true
 	var waves := GameData.get_waves_for(_state.current_wave_set)
 	var wcfg: Dictionary = waves[mini(_state.current_wave, waves.size() - 1)]
-	var parts: PackedStringArray = []
+	var items: Array[Dictionary] = []
 	var has_boss := false
 	for grp in wcfg["groups"]:
 		var ec: Dictionary = GameData.ENEMIES[grp["type"]]
-		var tag := " [BOSS!]" if bool(ec["boss"]) else (" [UÇAN]" if bool(ec["flying"]) else "")
 		if bool(ec["boss"]): has_boss = true
-		parts.append("%dx %s%s" % [int(grp["count"]), ec["name"], tag])
-	_portal_banner.show_preview(_active_portal_positions, "DALGA %d: %s" % [_state.current_wave + 1, " • ".join(parts)], has_boss)
+		items.append({
+			"name": ec["name"],
+			"sprite": ec["sprite"],
+			"tint": ec["tint"],
+			"count": int(grp["count"]),
+			"boss": bool(ec["boss"]),
+			"flying": bool(ec["flying"]),
+		})
+	var bonus_g := _calc_early_call_gold()
+	_portal_banner.show_preview(_active_portal_positions, _state.current_wave + 1, items, has_boss, bonus_g, _early_call_timer / EARLY_CALL_WINDOW)
+
+func _calc_early_call_gold() -> int:
+	if _state.current_wave <= 0 or _early_call_timer <= 0.1:
+		return 0
+	return maxi(10, int(round(lerpf(10.0, 40.0, clampf(_early_call_timer / EARLY_CALL_WINDOW, 0.0, 1.0)))))
 
 func _start_next_wave() -> void:
 	if _state.is_in_menu or _state.is_game_over or _state.wave_active:
 		return
 	if _state.current_wave >= _state.level_waves_total:
 		return
+	var early_bonus := _calc_early_call_gold()
+	if early_bonus > 0:
+		_state.add_gold(early_bonus)
+		_audio.play("coin", -4.0, 0.05)
+		if not _active_portal_positions.is_empty():
+			VfxBurst.spawn_popup(_vfx_layer, _active_portal_positions[0] + Vector2(90, -55), "+%dg ERKEN ÇAĞIR!" % early_bonus, Color(1.0, 0.90, 0.28), 22, true)
+	_early_call_timer = 0.0
 	_hud.radial_wheel.close_wheel()
 	_portal_banner.hide_preview()
+	_road_chevrons.visible = false
 	_state.current_wave += 1
 	_state.wave_active = true
 	var waves := GameData.get_waves_for(_state.current_wave_set)
@@ -645,14 +711,18 @@ func _process(delta: float) -> void:
 
 		if _spawn_queue.is_empty() and get_tree().get_nodes_in_group("enemies").is_empty():
 			_on_wave_cleared()
-	elif _state.auto_wave and _state.current_wave > 0 and _state.current_wave < _state.level_waves_total:
-		_auto_wave_timer -= delta
-		if _auto_wave_timer <= 0.0:
-			_start_next_wave()
+	else:
+		if _early_call_timer > 0.0:
+			_early_call_timer = maxf(0.0, _early_call_timer - delta)
+			_portal_banner.update_early_bonus(_calc_early_call_gold(), _early_call_timer / EARLY_CALL_WINDOW)
+		if _state.auto_wave and _state.current_wave > 0 and _state.current_wave < _state.level_waves_total:
+			_auto_wave_timer -= delta
+			if _auto_wave_timer <= 0.0:
+				_start_next_wave()
 
 func _on_wave_cleared() -> void:
 	_state.wave_active = false
-	var bonus := 22 + _state.current_wave * 5
+	var bonus := 30 + _state.current_wave * 8
 	_state.add_gold(bonus)
 	_audio.play("upgrade", -5.0, 0.05)
 	_audio.play_music("battle")
@@ -665,6 +735,7 @@ func _on_wave_cleared() -> void:
 	var waves := GameData.get_waves_for(_state.current_wave_set)
 	var next_title: String = waves[mini(_state.current_wave, waves.size() - 1)]["title"]
 	_state.wave_changed.emit(_state.current_wave, _state.level_waves_total, "Sıradaki: " + next_title, false)
+	_early_call_timer = EARLY_CALL_WINDOW
 	_refresh_portal_preview()
 	_auto_wave_timer = 2.6
 
@@ -980,41 +1051,138 @@ func _run_visual_verification_capture() -> void:
 	for _i in 28: await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(out_dir + "/21_r3_5_frostcitadel.png")
 
-	# Shot 22: Main Menu with "GÜNCELLEMELERİ DENETLE" button!
-	_on_return_to_main_menu()
-	for _i in 6: await get_tree().process_frame
-	get_viewport().get_texture().get_image().save_png(out_dir + "/22_main_menu_updater.png")
+	# Shot 24: v1.0.2 FULL VISUAL OVERHAUL — New Unified Towers + Medieval Gold/Iron HUD + Animated Road Chevrons + Early-Call Skull + Illustrated Wave Card!
+	_on_level_selected(0, 3) # 1-4 Three-Lane Crossroads!
+	_state.current_wave = 2
+	_early_call_timer = 11.5
+	_refresh_portal_preview()
+	_state.add_gold(2000)
+	_try_build_tower(0, "stone_outpost")
+	_try_build_tower(1, "fire_tower")
+	_try_build_tower(2, "catapult_tower")
+	_try_build_tower(4, "seismic_tower")
+	_try_build_tower(6, "lightning_tower")
+	_try_build_tower(7, "ice_tower")
+	_select_tower(_pad_towers[1])
+	for _i in 22: await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out_dir + "/24_v102_hud_chevrons_earlycall.png")
 
-	# Shot 23: Update Checker Modal (live preview!)
-	_hud.modals.open_update_checker(false, false)
-	for _i in 6: await get_tree().process_frame
-	get_viewport().get_texture().get_image().save_png(out_dir + "/23_update_modal.png")
+	# Shot 25: v1.0.2 COMBAT WEAPONS & SHADERS — Volcano Citadel + Mid-Air Weapon Trails + Muzzle Flash + Shielded Boss GPU Outline + Gate Embers!
+	_on_level_selected(1, 4) # 2-5 Volcano Overlord Citadel!
+	_state.add_gold(2200)
+	_try_build_tower(0, "fire_tower")
+	_try_build_tower(1, "ice_tower")
+	_try_build_tower(2, "acid_tower")
+	_try_build_tower(3, "ballista_tower")
+	_try_build_tower(7, "catapult_tower")
+	_try_build_tower(8, "seismic_tower")
+	_select_tower(_pad_towers[0])
+	_spawn_enemy("volcano_overlord", 0)
+	_spawn_enemy("obsidian_brute", 1)
+	_spawn_enemy("magma_hound", 0)
+	_spawn_enemy("ash_imp", 1)
+	_state.wave_active = true
+	_road_chevrons.visible = false
+	_portal_banner.hide_preview()
+	for _i in 45: await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out_dir + "/25_v102_shaders_boss_shield.png")
 
 	_save.discovered_hybrids = saved_hybrids
 	_save.save_data()
-	print("VERIFY_15MAPS_DONE:", out_dir)
+	print("VERIFY_V102_DONE:", out_dir)
 	get_tree().quit(0)
+
+class _RoadChevrons extends Node2D:
+	var _samples: Array[Dictionary] = []
+	var _t: float = 0.0
+
+	func set_lanes(lanes: Array) -> void:
+		_samples.clear()
+		var lane_cols := [
+			Color(1.0, 0.84, 0.30),
+			Color(0.42, 0.92, 1.0),
+			Color(1.0, 0.56, 0.24),
+		]
+		for li in lanes.size():
+			var lane: Array = lanes[li]
+			var col: Color = lane_cols[li % lane_cols.size()]
+			var accum := 0.0
+			var step := 135.0
+			for i in range(lane.size() - 1):
+				var a: Vector2 = lane[i]
+				var b: Vector2 = lane[i + 1]
+				var seg := b - a
+				var L := seg.length()
+				if L < 1.0:
+					continue
+				var dir := seg / L
+				var d := step - fmod(accum, step)
+				while d < L:
+					_samples.append({"pos": a + dir * d, "ang": dir.angle(), "phase": (accum + d) * 0.008, "col": col})
+					d += step
+				accum += L
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if visible:
+			_t += delta * 4.4
+			queue_redraw()
+
+	func _draw() -> void:
+		if not visible:
+			return
+		for s in _samples:
+			var wave := 0.5 + 0.5 * sin(_t - float(s["phase"]))
+			var alpha := 0.18 + 0.62 * pow(wave, 2.0)
+			var c: Color = s["col"]
+			var p: Vector2 = s["pos"]
+			var ang: float = float(s["ang"])
+			draw_set_transform(p, ang, Vector2.ONE)
+			var pts := PackedVector2Array([Vector2(-10, -13), Vector2(8, 0), Vector2(-10, 13)])
+			draw_polyline(pts, Color(c.r, c.g, c.b, alpha * 0.45), 9.0, true)
+			draw_polyline(pts, Color(1.0, 0.96, 0.78, alpha), 3.6, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 class _PortalWavePreview extends Node2D:
 	var positions: Array[Vector2] = []
-	var summary_text: String = ""
+	var wave_num: int = 1
+	var items: Array[Dictionary] = []
 	var is_boss_wave: bool = false
+	var early_gold: int = 0
+	var early_frac: float = 0.0
 	var _t: float = 0.0
+	var _skull_tex: Texture2D = null
+	var _icon_cache: Dictionary = {}
 
-	func show_preview(p_list: Array[Vector2], txt: String, boss_flag: bool) -> void:
+	func show_preview(p_list: Array[Vector2], w_num: int, enemy_items: Array[Dictionary], boss_flag: bool, bonus_g: int = 0, frac: float = 0.0) -> void:
 		positions = p_list
-		summary_text = txt
+		wave_num = w_num
+		items = enemy_items
 		is_boss_wave = boss_flag
+		early_gold = bonus_g
+		early_frac = clampf(frac, 0.0, 1.0)
+		if _skull_tex == null and ResourceLoader.exists("res://assets/sprites/ui/icon_early_skull.png"):
+			_skull_tex = load("res://assets/sprites/ui/icon_early_skull.png")
+		for it in items:
+			var sp: String = it["sprite"]
+			if not _icon_cache.has(sp) and ResourceLoader.exists(sp):
+				_icon_cache[sp] = load(sp)
 		visible = true
 		queue_redraw()
+
+	func update_early_bonus(bonus_g: int, frac: float) -> void:
+		early_gold = bonus_g
+		early_frac = clampf(frac, 0.0, 1.0)
 
 	func hide_preview() -> void:
 		visible = false
 
 	func hit_test(wpos: Vector2) -> bool:
 		for p in positions:
-			var c := p + Vector2(95.0, -135.0)
-			if Rect2(c.x - 165, c.y - 26, 330, 52).has_point(wpos):
+			var c := p + Vector2(65.0, -70.0)
+			if c.distance_to(wpos) <= 58.0:
+				return true
+			if Rect2(c.x + 48.0, c.y - 42.0, 290.0, 84.0).has_point(wpos):
 				return true
 		return false
 
@@ -1027,17 +1195,44 @@ class _PortalWavePreview extends Node2D:
 		if not visible or positions.is_empty():
 			return
 		var font := ThemeDB.fallback_font
-		var bob := sin(_t * 4.5) * 5.0
-		var border_col := Color(1.0, 0.28, 0.22) if is_boss_wave else Color(1.0, 0.84, 0.28)
+		var bob := sin(_t * 4.2) * 5.0
+		var ring_col := Color(1.0, 0.28, 0.22) if is_boss_wave else Color(1.0, 0.84, 0.26)
+
 		for idx in positions.size():
-			var p := positions[idx] + Vector2(120.0, -90.0 + bob)
-			var txt := summary_text if idx == 0 else ("%d. GEÇİT / ÜS AKTİF!" % (idx + 1))
-			var sz := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16)
-			var w := maxf(210.0, sz.x + 28.0)
-			var rect := Rect2(p.x - w * 0.5, p.y - 22.0, w, 44.0)
-			draw_rect(rect, Color(0.08, 0.06, 0.06, 0.92))
-			draw_rect(rect, border_col, false, 2.5)
-			draw_string(font, Vector2(rect.position.x + 14.0, rect.position.y + 27.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, border_col.lightened(0.18))
+			var center := positions[idx] + Vector2(65.0, -70.0 + bob)
+			# Glowing Golden Skull Call-Wave Medallion!
+			var pulse := 0.82 + 0.18 * sin(_t * 5.0)
+			draw_circle(center, 44.0 * pulse, Color(ring_col.r, ring_col.g, ring_col.b, 0.22))
+			draw_circle(center, 36.0, Color(0.10, 0.08, 0.07, 0.94))
+			draw_arc(center, 36.0, 0.0, TAU, 36, ring_col, 4.0, true)
+			if early_frac > 0.01 and idx == 0:
+				draw_arc(center, 41.0, -PI * 0.5, -PI * 0.5 + TAU * early_frac, 36, Color(0.45, 0.98, 0.52), 4.5, true)
+			if _skull_tex != null:
+				draw_texture_rect(_skull_tex, Rect2(center - Vector2(24, 24), Vector2(48, 48)), false)
+
+			if idx == 0:
+				var sub_txt := ("+%dg ÇAĞIR" % early_gold) if early_gold > 0 else ("DALGA %d" % wave_num)
+				var ssz := font.get_string_size(sub_txt, HORIZONTAL_ALIGNMENT_CENTER, -1, 13)
+				draw_rect(Rect2(center.x - ssz.x * 0.5 - 7, center.y + 34, ssz.x + 14, 22), Color(0.08, 0.06, 0.06, 0.94))
+				draw_rect(Rect2(center.x - ssz.x * 0.5 - 7, center.y + 34, ssz.x + 14, 22), ring_col, false, 1.8)
+				draw_string(font, Vector2(center.x - ssz.x * 0.5, center.y + 50), sub_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.92, 0.44))
+
+				# Illustrated Enemy Preview Card right next to the skull medallion!
+				var show_cnt := mini(items.size(), 4)
+				var card_w := maxf(165.0, float(show_cnt) * 66.0 + 22.0)
+				var card_r := Rect2(center.x + 48.0, center.y - 42.0, card_w, 84.0)
+				draw_rect(card_r, Color(0.09, 0.08, 0.08, 0.94))
+				draw_rect(card_r, Color(0.76, 0.62, 0.30), false, 2.5)
+				for k in show_cnt:
+					var it: Dictionary = items[k]
+					var sx := card_r.position.x + 12.0 + float(k) * 66.0
+					var sy := card_r.position.y + 6.0
+					var tex: Texture2D = _icon_cache.get(it["sprite"], null)
+					if tex != null:
+						draw_texture_rect(tex, Rect2(sx, sy, 52.0, 52.0), false, it["tint"])
+					var cnt_txt := "x%d" % int(it["count"])
+					var c_col := Color(1.0, 0.38, 0.30) if bool(it["boss"]) else (Color(0.50, 0.92, 1.0) if bool(it["flying"]) else Color(1.0, 0.94, 0.78))
+					draw_string(font, Vector2(sx + 14.0, sy + 72.0), cnt_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, c_col)
 
 class _PlacementPreview extends Node2D:
 	var pads: Array[Vector2] = []

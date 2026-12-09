@@ -51,31 +51,50 @@ var settings: Dictionary = {
 func _ready() -> void:
 	load_data()
 
+const SAVE_VERSION := 2
+
 func _pick_save_path(for_write: bool) -> String:
 	if for_write:
-		var f := FileAccess.open(SAVE_PATH_USER, FileAccess.WRITE)
+		var test_p := SAVE_PATH_USER + ".tmp"
+		var f := FileAccess.open(test_p, FileAccess.WRITE)
 		if f != null:
 			f.close()
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(test_p))
 			return SAVE_PATH_USER
 		return SAVE_PATH_LOCAL
-	if FileAccess.file_exists(SAVE_PATH_USER):
+	if FileAccess.file_exists(SAVE_PATH_USER) or FileAccess.file_exists(SAVE_PATH_USER + ".bak"):
 		return SAVE_PATH_USER
-	if FileAccess.file_exists(SAVE_PATH_LOCAL):
+	if FileAccess.file_exists(SAVE_PATH_LOCAL) or FileAccess.file_exists(SAVE_PATH_LOCAL + ".bak"):
 		return SAVE_PATH_LOCAL
 	return ""
 
+func _migrate_save(d: Dictionary) -> Dictionary:
+	var v := int(d.get("version", 1))
+	if v < 2:
+		if not d.has("discovered_hybrids") or typeof(d["discovered_hybrids"]) != TYPE_DICTIONARY:
+			d["discovered_hybrids"] = {}
+		d["version"] = 2
+	return d
+
 func load_data() -> void:
-	var path := _pick_save_path(false)
-	if path.is_empty():
+	var base := _pick_save_path(false)
+	if base.is_empty():
 		return
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
+	var d: Dictionary = {}
+	for candidate in [base, base + ".bak"]:
+		if FileAccess.file_exists(candidate):
+			var f := FileAccess.open(candidate, FileAccess.READ)
+			if f == null:
+				continue
+			var parsed: Variant = JSON.parse_string(f.get_as_text())
+			f.close()
+			if typeof(parsed) == TYPE_DICTIONARY:
+				var cand_dict: Dictionary = parsed
+				if int(cand_dict.get("version", 1)) <= SAVE_VERSION:
+					d = _migrate_save(cand_dict)
+					break
+	if d.is_empty():
 		return
-	var parsed = JSON.parse_string(f.get_as_text())
-	f.close()
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
-	var d: Dictionary = parsed
 	if d.has("level_stars") and typeof(d["level_stars"]) == TYPE_DICTIONARY:
 		level_stars = d["level_stars"]
 	if d.has("unlocked_skills") and typeof(d["unlocked_skills"]) == TYPE_DICTIONARY:
@@ -91,10 +110,12 @@ func load_data() -> void:
 
 func save_data() -> void:
 	var path := _pick_save_path(true)
-	var f := FileAccess.open(path, FileAccess.WRITE)
+	var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return
 	var payload := {
+		"version": SAVE_VERSION,
 		"level_stars": level_stars,
 		"unlocked_skills": unlocked_skills,
 		"unlocked_achievements": unlocked_achievements,
@@ -102,8 +123,16 @@ func save_data() -> void:
 		"total_kills_all_time": total_kills_all_time,
 		"settings": settings,
 	}
-	f.store_string(JSON.stringify(payload, "\t"))
+	var ok := f.store_string(JSON.stringify(payload, "\t"))
 	f.close()
+	if not ok:
+		return
+	var abs_path := ProjectSettings.globalize_path(path)
+	var abs_tmp := ProjectSettings.globalize_path(tmp)
+	var abs_bak := abs_path + ".bak"
+	if FileAccess.file_exists(path):
+		DirAccess.rename_absolute(abs_path, abs_bak)
+	DirAccess.rename_absolute(abs_tmp, abs_path)
 	save_updated.emit()
 
 func get_total_earned_stars() -> int:

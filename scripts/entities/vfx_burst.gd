@@ -169,7 +169,10 @@ static func spawn_hit_sparks(parent: Node, pos: Vector2, col: Color = Color(1.0,
 	sp.z_index = 98
 	parent.add_child(sp)
 
-static func spawn_death_collapse(parent: Node, pos: Vector2, tex: Texture2D, scale_val: Vector2, flip_h: bool, tint: Color, height_px: float) -> void:
+static var _dissolve_shader: Shader = null
+static var _popup_pool: Array[Label] = []
+
+static func spawn_death_collapse(parent: Node, pos: Vector2, tex: Texture2D, scale_val: Vector2, flip_h: bool, tint: Color, height_px: float, dissolve_col: Color = Color(1.0, 0.54, 0.14)) -> void:
 	if tex == null:
 		return
 	var host := Node2D.new()
@@ -183,14 +186,22 @@ static func spawn_death_collapse(parent: Node, pos: Vector2, tex: Texture2D, sca
 	sp.flip_h = flip_h
 	sp.modulate = tint
 	sp.position = Vector2(0.0, -height_px * 0.46)
+	if _dissolve_shader == null:
+		_dissolve_shader = load("res://shaders/dissolve_death.gdshader")
+	var mat := ShaderMaterial.new()
+	mat.shader = _dissolve_shader
+	mat.set_shader_parameter("amount", 0.0)
+	mat.set_shader_parameter("edge_color", dissolve_col)
+	sp.material = mat
 	host.add_child(sp)
+
+	spawn_hit_sparks(parent, pos + Vector2(0.0, -height_px * 0.42), dissolve_col)
 
 	var dir := -1.0 if not flip_h else 1.0
 	var tw := host.create_tween().set_parallel(true)
-	tw.tween_property(sp, "rotation", dir * 1.45, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(host, "position", pos + Vector2(dir * 22.0, 6.0), 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(sp, "modulate", Color(0.25, 0.20, 0.20, 0.0), 0.36)
-	tw.tween_property(sp, "scale", scale_val * 0.72, 0.36)
+	tw.tween_property(sp, "rotation", dir * 0.72, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(host, "position", pos + Vector2(dir * 16.0, -4.0), 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(a: float): mat.set_shader_parameter("amount", a), 0.0, 1.0, 0.46).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(host.queue_free)
 
 static func spawn_merge_burst(parent: Node, pos: Vector2, col: Color, is_legendary: bool = false) -> void:
@@ -200,27 +211,46 @@ static func spawn_merge_burst(parent: Node, pos: Vector2, col: Color, is_legenda
 	spawn_hit_sparks(parent, pos + Vector2(0, -54), Color(1.0, 0.94, 0.50))
 
 static func spawn_popup(parent: Node, pos: Vector2, text_str: String, col: Color = Color.WHITE, font_size: int = 20, big: bool = false) -> void:
-	var lbl := Label.new()
+	var lbl: Label = null
+	while not _popup_pool.is_empty():
+		var cand: Label = _popup_pool.pop_back()
+		if is_instance_valid(cand) and not cand.is_queued_for_deletion():
+			lbl = cand
+			break
+	if lbl == null:
+		lbl = Label.new()
+		lbl.z_index = 120
+		lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.05, 0.08, 0.95))
+		lbl.add_theme_constant_override("outline_size", 5)
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
 	lbl.text = text_str
 	lbl.position = pos + Vector2(randf_range(-16.0, 16.0), -26.0)
-	lbl.z_index = 120
+	lbl.modulate = Color.WHITE
+	lbl.scale = Vector2(0.5, 0.5) if big else Vector2.ONE
 	lbl.add_theme_font_size_override("font_size", font_size)
 	lbl.add_theme_color_override("font_color", col)
-	lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.05, 0.08, 0.95))
-	lbl.add_theme_constant_override("outline_size", 5)
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(lbl)
+	if lbl.get_parent() != parent:
+		if lbl.get_parent() != null:
+			lbl.get_parent().remove_child(lbl)
+		parent.add_child(lbl)
+	lbl.visible = true
 
 	var rise := -58.0 if big else -38.0
 	var dur := 0.92 if big else 0.65
-	if big:
-		lbl.scale = Vector2(0.5, 0.5)
 	var tw := lbl.create_tween().set_parallel(true)
 	tw.tween_property(lbl, "position:y", lbl.position.y + rise, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if big:
 		tw.tween_property(lbl, "scale", Vector2(1.15, 1.15), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(lbl, "modulate:a", 0.0, dur * 0.45).set_delay(dur * 0.55)
-	tw.chain().tween_callback(lbl.queue_free)
+	tw.chain().tween_callback(func():
+		if is_instance_valid(lbl):
+			lbl.visible = false
+			if _popup_pool.size() < 48:
+				_popup_pool.append(lbl)
+			else:
+				lbl.queue_free()
+	)
 
 class _ShockRing extends Node2D:
 	var max_radius: float = 120.0

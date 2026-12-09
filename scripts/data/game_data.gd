@@ -365,35 +365,35 @@ const REGIONS: Array[Dictionary] = [
 			{
 				"id": "2-1", "num": 1, "name": "Obsidyen Köprü", "unlocked": true,
 				"map": "res://assets/sprites/map_volcano.png", "layout": "classic", "weather": "ash",
-				"waves_count": 12, "start_gold": 190, "hp_mult": 1.48, "spd_mult": 1.10,
+				"waves_count": 12, "start_gold": 240, "hp_mult": 1.26, "spd_mult": 1.08,
 				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region2",
 				"desc": "Lav nehrinde Kül İblisleri ve Magma Tazıları saldırıyor!"
 			},
 			{
 				"id": "2-2", "num": 2, "name": "Çift İblis Kalesi", "unlocked": true,
 				"map": "res://assets/sprites/map_r2_2_demonforts.png", "layout": "r2_2_demonforts", "weather": "ash",
-				"waves_count": 14, "start_gold": 210, "hp_mult": 1.60, "spd_mult": 1.12,
+				"waves_count": 14, "start_gold": 265, "hp_mult": 1.36, "spd_mult": 1.10,
 				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region2",
 				"desc": "2 İblis Üssü & Çift Lav Köprüsü! İki cepheyi birden tut!"
 			},
 			{
 				"id": "2-3", "num": 3, "name": "Magma Adası Çatalı", "unlocked": true,
 				"map": "res://assets/sprites/map_r2_3_lavaisland.png", "layout": "r2_3_lavaisland", "weather": "ash",
-				"waves_count": 16, "start_gold": 225, "hp_mult": 1.72, "spd_mult": 1.14,
+				"waves_count": 16, "start_gold": 285, "hp_mult": 1.46, "spd_mult": 1.12,
 				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region2",
 				"desc": "İblis Kapısından çıkan ordu lav adasının etrafından ikiye ayrılıyor!"
 			},
 			{
 				"id": "2-4", "num": 4, "name": "Üç Cehennem Yolu", "unlocked": true,
 				"map": "res://assets/sprites/map_r2_4_helltrilane.png", "layout": "r2_4_helltrilane", "weather": "ash",
-				"waves_count": 18, "start_gold": 240, "hp_mult": 1.86, "spd_mult": 1.16,
+				"waves_count": 18, "start_gold": 305, "hp_mult": 1.56, "spd_mult": 1.14,
 				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region2",
 				"desc": "3 Alev Kapısından gelen iblis orduları tek köprüde birleşiyor!"
 			},
 			{
 				"id": "2-5", "num": 5, "name": "Volkan Lordu'nun Kalesi", "unlocked": true,
 				"map": "res://assets/sprites/map_r2_5_caldera.png", "layout": "r2_5_caldera", "weather": "ash",
-				"waves_count": 20, "start_gold": 260, "hp_mult": 2.02, "spd_mult": 1.18,
+				"waves_count": 20, "start_gold": 325, "hp_mult": 1.68, "spd_mult": 1.15,
 				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region2",
 				"desc": "Dev Çift Kapılı Volkan Üssü! Sekiz çizerek saldıran Boss'u durdur!"
 			},
@@ -407,35 +407,35 @@ const REGIONS: Array[Dictionary] = [
 			{
 				"id": "3-1", "num": 1, "name": "Donmuş Köprü", "unlocked": true,
 				"map": "res://assets/sprites/map_glacier.png", "layout": "glacier", "weather": "snow",
-				"waves_count": 12, "start_gold": 200, "hp_mult": 1.68, "spd_mult": 1.12,
+				"waves_count": 12, "start_gold": 280, "hp_mult": 1.40, "spd_mult": 1.10,
 				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region3",
 				"desc": "4 virajlı uzun karlı yol! Buz Goblinleri ve Buz Trolleri geliyor!"
 			},
 			{
 				"id": "3-2", "num": 2, "name": "Buzul Kanyonu Çatalı", "unlocked": true,
 				"map": "res://assets/sprites/map_r3_2_icefork.png", "layout": "r3_2_icefork", "weather": "snow",
-				"waves_count": 14, "start_gold": 220, "hp_mult": 1.82, "spd_mult": 1.14,
+				"waves_count": 14, "start_gold": 300, "hp_mult": 1.50, "spd_mult": 1.12,
 				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region3",
 				"desc": "Kuzey & Güney Buz Kampları tek köprü ve doğu S-virajında birleşiyor!"
 			},
 			{
 				"id": "3-3", "num": 3, "name": "Çift Buz Köprüsü", "unlocked": true,
 				"map": "res://assets/sprites/map_r3_3_twinbridges.png", "layout": "r3_3_twinbridges", "weather": "snow",
-				"waves_count": 16, "start_gold": 235, "hp_mult": 1.96, "spd_mult": 1.16,
+				"waves_count": 16, "start_gold": 320, "hp_mult": 1.60, "spd_mult": 1.14,
 				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region3",
 				"desc": "Batıdaki Buz Akıncı Üssünden iki ayrı donmuş köprüye baskın!"
 			},
 			{
 				"id": "3-4", "num": 4, "name": "Üçlü Tipi Geçidi", "unlocked": true,
 				"map": "res://assets/sprites/map_r3_4_snowtrilane.png", "layout": "r3_4_snowtrilane", "weather": "snow",
-				"waves_count": 18, "start_gold": 250, "hp_mult": 2.12, "spd_mult": 1.18,
+				"waves_count": 18, "start_gold": 340, "hp_mult": 1.72, "spd_mult": 1.16,
 				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region3",
 				"desc": "3 Karlı Dağ Geçidi! Üç koldan gelen Ejderha ve Yeti orduları!"
 			},
 			{
 				"id": "3-5", "num": 5, "name": "Buz Kralı'nın Kalesi", "unlocked": true,
 				"map": "res://assets/sprites/map_r3_5_frostcitadel.png", "layout": "r3_5_frostcitadel", "weather": "snow",
-				"waves_count": 20, "start_gold": 270, "hp_mult": 2.28, "spd_mult": 1.20,
+				"waves_count": 20, "start_gold": 365, "hp_mult": 1.84, "spd_mult": 1.18,
 				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region3",
 				"desc": "Çift Kapılı Kristal Buz Üssü! X-arenada Buz Kralı Boss finali!"
 			},
@@ -496,9 +496,8 @@ const TOWERS: Dictionary = {
 		"cost": 55, "upgrade_costs": [70, 120],
 		"damage": [17.0, 29.0, 48.0, 86.0], "fire_rate": [1.58, 1.98, 2.44, 3.15], "range": [330.0, 365.0, 405.0, 465.0],
 		"splash": 0.0, "targets_air": true, "armor_pierce": 0.15, "color": Color(0.74, 0.71, 0.65), "sfx": "stone_shot",
-		"sprites": ["res://assets/stone_tower/PNG/3.png", "res://assets/stone_tower/PNG/6.png", "res://assets/stone_tower/PNG/7.png", "res://assets/stone_tower/PNG/7.png"],
-		"top_sprites": ["res://assets/stone_tower/PNG/28.png", "res://assets/stone_tower/PNG/27.png", "res://assets/stone_tower/PNG/27.png", "res://assets/stone_tower/PNG/27.png"],
-		"proj_sprite": "res://assets/stone_tower/PNG/29.png", "target_height": 134.0, "proj_speed": 740.0,
+		"sprites": ["res://assets/sprites/towers/stone_outpost.png", "res://assets/sprites/towers/stone_outpost.png", "res://assets/sprites/towers/stone_outpost.png", "res://assets/sprites/towers/stone_outpost.png"],
+		"proj_sprite": "res://assets/sprites/projectiles/siege_boulder.png", "target_height": 144.0, "proj_speed": 740.0,
 	},
 	"fire_tower": {
 		"name": "Ateş Kulesi", "role": "Alan Yakan Kor",
@@ -507,8 +506,8 @@ const TOWERS: Dictionary = {
 		"damage": [30.0, 49.0, 78.0, 140.0], "fire_rate": [0.78, 0.92, 1.08, 1.32], "range": [345.0, 380.0, 415.0, 475.0],
 		"splash": 110.0, "burn_dps": [11.0, 19.0, 32.0, 56.0], "burn_dur": 3.5, "targets_air": true, "armor_pierce": 0.25,
 		"color": Color(0.98, 0.45, 0.16), "sfx": "fire_shot",
-		"sprites": ["res://assets/stone_tower/PNG/12.png", "res://assets/stone_tower/PNG/13.png", "res://assets/stone_tower/PNG/14.png", "res://assets/stone_tower/PNG/14.png"],
-		"proj_sprite": "res://assets/stone_tower/PNG/51.png", "target_height": 140.0, "proj_speed": 540.0,
+		"sprites": ["res://assets/sprites/towers/fire_tower.png", "res://assets/sprites/towers/fire_tower.png", "res://assets/sprites/towers/fire_tower.png", "res://assets/sprites/towers/fire_tower.png"],
+		"proj_sprite": "res://assets/sprites/projectiles/fire_meteor.png", "target_height": 148.0, "proj_speed": 540.0,
 	},
 	"catapult_tower": {
 		"name": "Mancınık Kulesi", "role": "Uzun Menzil Kaya",
@@ -516,8 +515,8 @@ const TOWERS: Dictionary = {
 		"cost": 100, "upgrade_costs": [115, 185],
 		"damage": [60.0, 98.0, 158.0, 275.0], "fire_rate": [0.46, 0.54, 0.64, 0.80], "range": [495.0, 550.0, 615.0, 700.0],
 		"splash": 130.0, "targets_air": false, "armor_pierce": 0.35, "color": Color(0.84, 0.63, 0.36), "sfx": "boom",
-		"sprites": ["res://assets/stone_tower/PNG/15.png", "res://assets/stone_tower/PNG/16.png", "res://assets/stone_tower/PNG/17.png", "res://assets/stone_tower/PNG/17.png"],
-		"proj_sprite": "res://assets/stone_tower/PNG/50.png", "target_height": 140.0, "proj_speed": 460.0,
+		"sprites": ["res://assets/sprites/towers/catapult_tower.png", "res://assets/sprites/towers/catapult_tower.png", "res://assets/sprites/towers/catapult_tower.png", "res://assets/sprites/towers/catapult_tower.png"],
+		"proj_sprite": "res://assets/sprites/projectiles/siege_boulder.png", "target_height": 148.0, "proj_speed": 460.0,
 	},
 	"ice_tower": {
 		"name": "Buz Kulesi", "role": "Yavaşlatan Buz",
@@ -527,7 +526,7 @@ const TOWERS: Dictionary = {
 		"splash": 82.0, "slow_factor": [0.42, 0.54, 0.64, 0.72], "slow_dur": [2.6, 3.2, 3.8, 4.8],
 		"targets_air": true, "armor_pierce": 0.40, "color": Color(0.38, 0.85, 1.0), "sfx": "ice_shot",
 		"sprites": ["res://assets/sprites/towers/ice_tower.png", "res://assets/sprites/towers/ice_tower.png", "res://assets/sprites/towers/ice_tower.png", "res://assets/sprites/towers/ice_tower.png"],
-		"target_height": 148.0, "proj_speed": 650.0,
+		"proj_sprite": "res://assets/sprites/projectiles/ice_spear.png", "target_height": 148.0, "proj_speed": 650.0,
 	},
 	"lightning_tower": {
 		"name": "Şimşek Kulesi", "role": "Sıçrayan Yıldırım",
@@ -547,7 +546,7 @@ const TOWERS: Dictionary = {
 		"splash": 0.0, "air_bonus": 1.40, "targets_air": true, "armor_pierce": 1.0,
 		"color": Color(0.88, 0.72, 0.42), "sfx": "ballista_shot",
 		"sprites": ["res://assets/sprites/towers/ballista_tower.png", "res://assets/sprites/towers/ballista_tower.png", "res://assets/sprites/towers/ballista_tower.png", "res://assets/sprites/towers/ballista_tower.png"],
-		"proj_sprite": "res://assets/magic_traps/2 Barricades/Archer/Arrow/13.png", "target_height": 142.0, "proj_speed": 1020.0,
+		"proj_sprite": "res://assets/sprites/projectiles/ballista_bolt.png", "target_height": 144.0, "proj_speed": 1020.0,
 	},
 	"seismic_tower": {
 		"name": "Sismik Kule", "role": "Yerden Şok Dalgası",
@@ -556,8 +555,8 @@ const TOWERS: Dictionary = {
 		"damage": [32.0, 54.0, 88.0, 158.0], "fire_rate": [0.52, 0.62, 0.74, 0.92], "range": [285.0, 320.0, 355.0, 410.0],
 		"stun_dur": [0.85, 1.15, 1.45, 1.95], "targets_air": false, "armor_pierce": 0.50,
 		"color": Color(0.76, 0.58, 0.42), "sfx": "seismic_slam",
-		"sprites": ["res://assets/stone_tower/PNG/24.png", "res://assets/stone_tower/PNG/25.png", "res://assets/stone_tower/PNG/26.png", "res://assets/stone_tower/PNG/26.png"],
-		"target_height": 110.0, "proj_speed": 0.0,
+		"sprites": ["res://assets/sprites/towers/seismic_tower.png", "res://assets/sprites/towers/seismic_tower.png", "res://assets/sprites/towers/seismic_tower.png", "res://assets/sprites/towers/seismic_tower.png"],
+		"target_height": 142.0, "proj_speed": 0.0,
 	},
 	"acid_tower": {
 		"name": "Asit Kulesi", "role": "Zırh Aşındıran Sıvı",
@@ -567,7 +566,7 @@ const TOWERS: Dictionary = {
 		"splash": 98.0, "acid_vuln": [0.30, 0.45, 0.60, 0.80], "acid_dps": [9.0, 15.0, 24.0, 42.0], "acid_dur": 5.0,
 		"targets_air": true, "armor_pierce": 0.85, "color": Color(0.45, 0.95, 0.28), "sfx": "acid_splash",
 		"sprites": ["res://assets/sprites/towers/acid_tower.png", "res://assets/sprites/towers/acid_tower.png", "res://assets/sprites/towers/acid_tower.png", "res://assets/sprites/towers/acid_tower.png"],
-		"target_height": 144.0, "proj_speed": 590.0,
+		"proj_sprite": "res://assets/sprites/projectiles/acid_glob.png", "target_height": 144.0, "proj_speed": 590.0,
 	},
 	"rune_tower": {
 		"name": "Rün Kulesi", "role": "Saldırı Hızı Aurası",
@@ -577,7 +576,7 @@ const TOWERS: Dictionary = {
 		"aura_speed_bonus": [0.28, 0.44, 0.62, 0.90], "aura_crit_bonus": [0.10, 0.18, 0.28, 0.42],
 		"targets_air": false, "armor_pierce": 0.0, "color": Color(1.0, 0.84, 0.28), "sfx": "rune_pulse",
 		"sprites": ["res://assets/sprites/towers/rune_tower.png", "res://assets/sprites/towers/rune_tower.png", "res://assets/sprites/towers/rune_tower.png", "res://assets/sprites/towers/rune_tower.png"],
-		"target_height": 154.0, "proj_speed": 0.0,
+		"proj_sprite": "res://assets/sprites/projectiles/arcane_spear.png", "target_height": 154.0, "proj_speed": 880.0,
 	},
 	# 8 SIGNATURE HYBRIDS
 	"magma_fissure": {
@@ -608,7 +607,7 @@ const TOWERS: Dictionary = {
 		"splash": 165.0, "acid_vuln": [0.48, 0.62, 0.75, 0.90], "acid_dps": [20.0, 30.0, 48.0, 74.0], "acid_dur": 6.0,
 		"targets_air": false, "armor_pierce": 0.85, "color": Color(0.45, 1.0, 0.28), "sfx": "boom",
 		"sprites": ["res://assets/sprites/hybrids/plague_catapult.png", "res://assets/sprites/hybrids/plague_catapult.png", "res://assets/sprites/hybrids/plague_catapult.png", "res://assets/sprites/hybrids/plague_catapult.png"],
-		"proj_sprite": "res://assets/stone_tower/PNG/50.png", "target_height": 154.0, "proj_speed": 490.0,
+		"proj_sprite": "res://assets/sprites/projectiles/acid_glob.png", "target_height": 154.0, "proj_speed": 490.0,
 	},
 	"storm_ballista": {
 		"name": "Fırtına Balistası", "role": "Yıldırım Mızrağı",
@@ -618,7 +617,7 @@ const TOWERS: Dictionary = {
 		"chain_count": [3, 4, 5, 7], "chain_range": 235.0, "air_bonus": 1.60, "targets_air": true, "armor_pierce": 1.0,
 		"color": Color(0.58, 0.82, 1.0), "sfx": "ballista_shot",
 		"sprites": ["res://assets/sprites/hybrids/storm_ballista.png", "res://assets/sprites/hybrids/storm_ballista.png", "res://assets/sprites/hybrids/storm_ballista.png", "res://assets/sprites/hybrids/storm_ballista.png"],
-		"proj_sprite": "res://assets/magic_traps/2 Barricades/Archer/Arrow/13.png", "target_height": 152.0, "proj_speed": 1080.0,
+		"proj_sprite": "res://assets/sprites/projectiles/ballista_bolt.png", "target_height": 152.0, "proj_speed": 1080.0,
 	},
 	"inferno_catapult": {
 		"name": "Kıyamet Topu", "role": "Meteor Yağmuru",
@@ -628,7 +627,7 @@ const TOWERS: Dictionary = {
 		"splash": 175.0, "burn_dps": [26.0, 40.0, 62.0, 98.0], "burn_dur": 4.5, "targets_air": true, "armor_pierce": 0.60,
 		"color": Color(1.0, 0.44, 0.14), "sfx": "fire_shot",
 		"sprites": ["res://assets/sprites/hybrids/inferno_catapult.png", "res://assets/sprites/hybrids/inferno_catapult.png", "res://assets/sprites/hybrids/inferno_catapult.png", "res://assets/sprites/hybrids/inferno_catapult.png"],
-		"proj_sprite": "res://assets/stone_tower/PNG/51.png", "target_height": 154.0, "proj_speed": 510.0,
+		"proj_sprite": "res://assets/sprites/projectiles/fire_meteor.png", "target_height": 154.0, "proj_speed": 510.0,
 	},
 	"frost_ballista": {
 		"name": "Ayaz Mızrağı", "role": "Donduran Ağır Ok",
@@ -638,7 +637,7 @@ const TOWERS: Dictionary = {
 		"splash": 88.0, "slow_factor": [0.60, 0.68, 0.72, 0.75], "slow_dur": [3.5, 4.2, 4.8, 5.5], "stun_dur": [0.90, 1.15, 1.40, 1.80],
 		"air_bonus": 1.50, "targets_air": true, "armor_pierce": 1.0, "color": Color(0.50, 0.92, 1.0), "sfx": "ballista_shot",
 		"sprites": ["res://assets/sprites/hybrids/frost_ballista.png", "res://assets/sprites/hybrids/frost_ballista.png", "res://assets/sprites/hybrids/frost_ballista.png", "res://assets/sprites/hybrids/frost_ballista.png"],
-		"proj_sprite": "res://assets/magic_traps/2 Barricades/Archer/Arrow/13.png", "target_height": 152.0, "proj_speed": 1050.0,
+		"proj_sprite": "res://assets/sprites/projectiles/ice_spear.png", "target_height": 152.0, "proj_speed": 1050.0,
 	},
 	"acid_inferno": {
 		"name": "Korozyon Ocağı", "role": "Kimyasal Patlama",
@@ -649,7 +648,7 @@ const TOWERS: Dictionary = {
 		"burn_dps": [22.0, 34.0, 54.0, 84.0], "burn_dur": 4.0, "targets_air": true, "armor_pierce": 0.90,
 		"color": Color(0.68, 1.0, 0.22), "sfx": "acid_splash",
 		"sprites": ["res://assets/sprites/hybrids/acid_inferno.png", "res://assets/sprites/hybrids/acid_inferno.png", "res://assets/sprites/hybrids/acid_inferno.png", "res://assets/sprites/hybrids/acid_inferno.png"],
-		"target_height": 152.0, "proj_speed": 610.0,
+		"proj_sprite": "res://assets/sprites/projectiles/acid_glob.png", "target_height": 152.0, "proj_speed": 610.0,
 	},
 	"arcane_citadel": {
 		"name": "Kadim Muhafız", "role": "Rün Aurası + Seri Atış",
@@ -659,7 +658,7 @@ const TOWERS: Dictionary = {
 		"aura_speed_bonus": [0.36, 0.54, 0.74, 1.05], "aura_crit_bonus": [0.15, 0.24, 0.34, 0.50],
 		"targets_air": true, "armor_pierce": 0.75, "color": Color(1.0, 0.86, 0.30), "sfx": "rune_pulse",
 		"sprites": ["res://assets/sprites/hybrids/arcane_citadel.png", "res://assets/sprites/hybrids/arcane_citadel.png", "res://assets/sprites/hybrids/arcane_citadel.png", "res://assets/sprites/hybrids/arcane_citadel.png"],
-		"target_height": 160.0, "proj_speed": 940.0,
+		"proj_sprite": "res://assets/sprites/projectiles/arcane_spear.png", "target_height": 160.0, "proj_speed": 940.0,
 	},
 }
 

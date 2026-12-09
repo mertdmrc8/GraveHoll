@@ -8,5 +8,6 @@ build/
 *.zip
 graphify-out/
 graveholl_save.json
+graveholl_save.json.*
 .DS_Store
 Thumbs.db

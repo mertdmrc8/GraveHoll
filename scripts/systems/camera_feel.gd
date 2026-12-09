@@ -22,8 +22,17 @@ func _ready() -> void:
 	zoom = Vector2(target_zoom, target_zoom)
 	ignore_rotation = false
 
+func _get_fit_zoom() -> float:
+	var vp := get_viewport()
+	if vp == null:
+		return MIN_ZOOM
+	var sz := vp.get_visible_rect().size
+	if sz.x <= 1.0 or sz.y <= 1.0:
+		return MIN_ZOOM
+	return maxf(sz.x / GameData.WORLD_SIZE.x, sz.y / GameData.WORLD_SIZE.y)
+
 func reset_view() -> void:
-	target_zoom = MIN_ZOOM
+	target_zoom = _get_fit_zoom()
 	target_pos = GameData.WORLD_SIZE * 0.5
 	zoom = Vector2(target_zoom, target_zoom)
 	position = target_pos
@@ -60,11 +69,14 @@ func _process(delta: float) -> void:
 		if pan_dir.length_squared() > 0.0:
 			target_pos += pan_dir.normalized() * 760.0 * pan_speed_mult * unscaled_dt / maxf(0.5, zoom.x)
 
+	var dyn_min := _get_fit_zoom()
+	target_zoom = clampf(target_zoom, dyn_min, MAX_ZOOM)
 	var z := lerpf(zoom.x, target_zoom, clampf(unscaled_dt * 12.0, 0.0, 1.0))
 	zoom = Vector2(z, z)
 
-	# Clamp camera strictly inside the 2560x1440 painted map!
-	var half_view := Vector2(960.0 / z, 540.0 / z)
+	# Clamp camera strictly inside the 3000x1688 painted map on ANY aspect ratio!
+	var vp_sz := get_viewport_rect().size if get_viewport() != null else Vector2(1920.0, 1080.0)
+	var half_view := vp_sz * 0.5 / maxf(0.1, z)
 	var min_x := minf(GameData.WORLD_SIZE.x * 0.5, half_view.x)
 	var max_x := maxf(GameData.WORLD_SIZE.x * 0.5, GameData.WORLD_SIZE.x - half_view.x)
 	var min_y := minf(GameData.WORLD_SIZE.y * 0.5, half_view.y)
