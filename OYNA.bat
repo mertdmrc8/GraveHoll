@@ -1,0 +1,9 @@
+@echo off
+cd /d "%~dp0"
+set "GODOT=C:\Users\Bilgi_Islem_2\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.7.2-stable_win64.exe"
+if not exist "%GODOT%" (
+    echo Godot bulunamadi: %GODOT%
+    pause
+    exit /b 1
+)
+start "" "%GODOT%" --path .

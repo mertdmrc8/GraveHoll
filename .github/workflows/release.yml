@@ -1,0 +1,49 @@
+name: Build & Publish GraveHoll Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release version tag (e.g. v1.0.1)'
+        required: true
+        default: 'v1.0.1'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Godot 4.7.2 & Windows Export Templates
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates/4.7.2.stable
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          chmod +x Godot_v4.7.2-stable_linux.x86_64
+          curl -fsSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz"
+          unzip -q -j templates.tpz "templates/windows_release_x86_64.exe" "templates/windows_debug_x86_64.exe" "templates/version.txt" -d ~/.local/share/godot/export_templates/4.7.2.stable/
+
+      - name: Import & Export Standalone GraveHoll.exe
+        run: |
+          mkdir -p build
+          ./Godot_v4.7.2-stable_linux.x86_64 --headless --import || true
+          ./Godot_v4.7.2-stable_linux.x86_64 --headless --export-release "Windows Desktop" build/GraveHoll.exe
+          ls -lh build/GraveHoll.exe
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: "GraveHoll: Kale Savunması ${{ inputs.tag || github.ref_name }}"
+          generate_release_notes: true
+          files: |
+            build/GraveHoll.exe
+            GUNCELLE.bat
+            version.json

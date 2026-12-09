@@ -1,0 +1,11 @@
+# Godot 4+ cache & local build outputs
+.godot/
+*.translation
+build/
+*.exe
+*.pck
+*.console.exe
+*.zip
+graphify-out/
+.DS_Store
+Thumbs.db

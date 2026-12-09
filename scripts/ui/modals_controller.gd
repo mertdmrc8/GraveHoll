@@ -1,0 +1,760 @@
+class_name ModalsController
+extends Control
+
+# Clean modular container for:
+# - #2 Permanent Star Skill Tree (Yetenek Ağacı)
+# - #15 Enemy Bestiary (Düşman Ansiklopedisi — all 28 enemies!)
+# - #18 Achievements Panel + Live Toast Popup (Başarımlar + Hibrit Keşif Bildirimi)
+# - #19 Pause & Settings Menu (ESC: Volume sliders, Fullscreen, Damage numbers, Pan speed)
+# - Help & Mechanics Guide ([H] YARDIM)
+
+signal settings_changed()
+signal resume_pressed()
+signal restart_pressed()
+signal return_to_map_pressed()
+signal return_to_main_menu_pressed()
+signal quit_game_pressed()
+
+var _save: SaveManager
+var _audio: AudioManager
+var _camera: CameraFeel
+
+var _skill_overlay: ColorRect
+var _skill_stars_lbl: Label
+var _skill_grid: GridContainer
+
+var _bestiary_overlay: ColorRect
+var _ach_overlay: ColorRect
+var _ach_grid: GridContainer
+var _help_overlay: ColorRect
+
+var _pause_overlay: ColorRect
+var _pause_title_lbl: Label
+var _pause_battle_btns: HBoxContainer
+var _music_slider: HSlider
+var _sfx_slider: HSlider
+var _pan_slider: HSlider
+var _chk_fullscreen: CheckButton
+var _chk_dmg_nums: CheckButton
+
+var _toast_panel: PanelContainer
+var _toast_title: Label
+var _toast_desc: Label
+
+static var _icon_cache: Dictionary = {}
+
+func setup(save_mgr: SaveManager, audio: AudioManager, cam: CameraFeel) -> void:
+	_save = save_mgr
+	_audio = audio
+	_camera = cam
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+	_build_skill_tree()
+	_build_bestiary()
+	_build_achievements()
+	_build_help_modal()
+	_build_pause_settings()
+	_build_toast()
+
+	_save.achievement_unlocked.connect(_show_achievement_toast)
+	_save.hybrid_discovered.connect(_show_hybrid_discovered_toast)
+	_apply_saved_settings()
+
+func _get_icon(path: String) -> Texture2D:
+	if not _icon_cache.has(path):
+		_icon_cache[path] = load(path)
+	return _icon_cache[path]
+
+func _make_style(bg: Color, border: Color, bw: int = 2, radius: int = 12) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = bg
+	st.border_color = border
+	st.set_border_width_all(bw)
+	st.set_corner_radius_all(radius)
+	st.content_margin_left = 12
+	st.content_margin_right = 12
+	st.content_margin_top = 8
+	st.content_margin_bottom = 8
+	st.shadow_color = Color(0, 0, 0, 0.5)
+	st.shadow_size = 6
+	return st
+
+func _style_btn(btn: Button, bg: Color, hover: Color, border: Color, fs: int = 15) -> void:
+	btn.add_theme_stylebox_override("normal", _make_style(bg, border, 2, 8))
+	btn.add_theme_stylebox_override("hover", _make_style(hover, border.lightened(0.2), 2, 8))
+	btn.add_theme_stylebox_override("pressed", _make_style(bg.darkened(0.2), Color(1.0, 0.88, 0.35), 2, 8))
+	btn.add_theme_stylebox_override("disabled", _make_style(Color(0.14, 0.14, 0.16, 0.72), Color(0.32, 0.32, 0.36), 2, 8))
+	btn.add_theme_font_size_override("font_size", fs)
+	btn.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90))
+
+func is_any_open() -> bool:
+	return _skill_overlay.visible or _bestiary_overlay.visible or _ach_overlay.visible or _pause_overlay.visible or _help_overlay.visible
+
+func close_all() -> void:
+	_skill_overlay.visible = false
+	_bestiary_overlay.visible = false
+	_ach_overlay.visible = false
+	_help_overlay.visible = false
+	_pause_overlay.visible = false
+	if _toast_panel != null:
+		_toast_panel.visible = false
+	get_tree().paused = false
+
+func hide_toast() -> void:
+	if _toast_panel != null:
+		_toast_panel.visible = false
+
+func open_skill_tree() -> void:
+	close_all()
+	_refresh_skill_tree()
+	_skill_overlay.visible = true
+
+func open_bestiary() -> void:
+	close_all()
+	_bestiary_overlay.visible = true
+	get_tree().paused = true
+
+func open_achievements() -> void:
+	close_all()
+	_refresh_achievements()
+	_ach_overlay.visible = true
+
+func open_help(pause_world: bool = true) -> void:
+	if _help_overlay.visible:
+		close_all()
+		return
+	close_all()
+	_help_overlay.visible = true
+	if pause_world:
+		get_tree().paused = true
+
+func toggle_pause_settings(in_battle: bool) -> void:
+	if _pause_overlay.visible:
+		_pause_overlay.visible = false
+		get_tree().paused = false
+		return
+	close_all()
+	_pause_title_lbl.text = "OYUN MENÜSÜ & AYARLAR" if in_battle else "AYARLAR"
+	_pause_battle_btns.visible = in_battle
+	_pause_overlay.visible = true
+	if in_battle:
+		get_tree().paused = true
+
+# ==============================================================================
+# 1. PERMANENT STAR SKILL TREE (#2)
+# ==============================================================================
+
+func _build_skill_tree() -> void:
+	_skill_overlay = ColorRect.new()
+	_skill_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_skill_overlay.color = Color(0.03, 0.04, 0.06, 0.82)
+	_skill_overlay.visible = false
+	add_child(_skill_overlay)
+
+	var c := CenterContainer.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_skill_overlay.add_child(c)
+
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(1180, 740)
+	p.add_theme_stylebox_override("panel", _make_style(Color(0.09, 0.09, 0.11, 0.97), Color(1.0, 0.84, 0.26), 3, 18))
+	c.add_child(p)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	p.add_child(v)
+
+	var hdr := HBoxContainer.new()
+	v.add_child(hdr)
+
+	var ttl := Label.new()
+	ttl.text = "YETENEK AĞACI — KALICI YILDIZ YÜKSELTMELERİ"
+	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ttl.add_theme_font_size_override("font_size", 26)
+	ttl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.30))
+	hdr.add_child(ttl)
+
+	_skill_stars_lbl = Label.new()
+	_skill_stars_lbl.add_theme_font_size_override("font_size", 22)
+	_skill_stars_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.25))
+	hdr.add_child(_skill_stars_lbl)
+
+	var reset_b := Button.new()
+	reset_b.text = "SIFIRLA"
+	reset_b.custom_minimum_size = Vector2(100, 40)
+	_style_btn(reset_b, Color(0.32, 0.22, 0.14), Color(0.48, 0.32, 0.18), Color(1.0, 0.72, 0.30), 14)
+	reset_b.pressed.connect(func():
+		_save.reset_skills()
+		_audio.play("coin", -5.0, 0.05)
+		_refresh_skill_tree()
+	)
+	hdr.add_child(reset_b)
+
+	var cls := Button.new()
+	cls.text = "KAPAT"
+	cls.custom_minimum_size = Vector2(100, 40)
+	_style_btn(cls, Color(0.50, 0.16, 0.14), Color(0.70, 0.22, 0.18), Color(1.0, 0.55, 0.40), 14)
+	cls.pressed.connect(close_all)
+	hdr.add_child(cls)
+
+	_skill_grid = GridContainer.new()
+	_skill_grid.columns = 2
+	_skill_grid.add_theme_constant_override("h_separation", 16)
+	_skill_grid.add_theme_constant_override("v_separation", 12)
+	_skill_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(_skill_grid)
+
+func _refresh_skill_tree() -> void:
+	var avail := _save.get_available_stars()
+	var tot := _save.get_total_earned_stars()
+	_skill_stars_lbl.text = "★ %d / %d  " % [avail, tot]
+
+	for ch in _skill_grid.get_children():
+		ch.queue_free()
+
+	for sk in SaveManager.SKILLS:
+		var sid: String = sk["id"]
+		var owned: bool = bool(_save.unlocked_skills.get(sid, false))
+		var cost: int = int(sk["cost"])
+		var can_buy := (not owned) and (avail >= cost)
+
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.custom_minimum_size = Vector2(540, 108)
+		card.add_theme_stylebox_override("panel", _make_style(
+			Color(0.13, 0.20, 0.12, 0.96) if owned else Color(0.12, 0.12, 0.15, 0.95),
+			Color(0.48, 0.96, 0.44) if owned else (Color(1.0, 0.84, 0.28) if can_buy else Color(0.35, 0.35, 0.42)),
+			2, 12
+		))
+		_skill_grid.add_child(card)
+
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		card.add_child(h)
+
+		var tv := VBoxContainer.new()
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tv.alignment = BoxContainer.ALIGNMENT_CENTER
+		h.add_child(tv)
+
+		var n_lbl := Label.new()
+		n_lbl.text = "[%s]  %s" % [sk["branch"], sk["name"]]
+		n_lbl.add_theme_font_size_override("font_size", 17)
+		n_lbl.add_theme_color_override("font_color", Color(0.55, 1.0, 0.50) if owned else Color(1.0, 0.90, 0.45))
+		tv.add_child(n_lbl)
+
+		var d_lbl := Label.new()
+		d_lbl.text = sk["desc"]
+		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d_lbl.add_theme_font_size_override("font_size", 14)
+		d_lbl.add_theme_color_override("font_color", Color(0.90, 0.88, 0.82))
+		tv.add_child(d_lbl)
+
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(130, 48)
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if owned:
+			btn.text = "AÇILDI ✓"
+			btn.disabled = true
+			_style_btn(btn, Color(0.16, 0.36, 0.16), Color(0.16, 0.36, 0.16), Color(0.45, 0.92, 0.45), 14)
+		else:
+			btn.text = "AÇ (%d ★)" % cost
+			btn.disabled = not can_buy
+			_style_btn(btn, Color(0.50, 0.36, 0.10), Color(0.68, 0.48, 0.14), Color(1.0, 0.86, 0.28), 15)
+			btn.pressed.connect(func():
+				if _save.unlock_skill(sid):
+					_audio.play("upgrade", -4.0, 0.04)
+					_refresh_skill_tree()
+			)
+		h.add_child(btn)
+
+# ==============================================================================
+# 2. ENEMY BESTIARY (#15 — All 28 Enemies across Regions 1, 2 & 3!)
+# ==============================================================================
+
+func _build_bestiary() -> void:
+	_bestiary_overlay = ColorRect.new()
+	_bestiary_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bestiary_overlay.color = Color(0.03, 0.04, 0.06, 0.84)
+	_bestiary_overlay.visible = false
+	add_child(_bestiary_overlay)
+
+	var c := CenterContainer.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bestiary_overlay.add_child(c)
+
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(1320, 780)
+	p.add_theme_stylebox_override("panel", _make_style(Color(0.09, 0.08, 0.10, 0.97), Color(0.95, 0.56, 0.28), 3, 18))
+	c.add_child(p)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	p.add_child(v)
+
+	var hdr := HBoxContainer.new()
+	v.add_child(hdr)
+
+	var ttl := Label.new()
+	ttl.text = "DÜŞMAN ANSİKLOPEDİSİ — %d DÜŞMAN TÜRÜ & KARŞI TAKTİKLER" % GameData.ENEMIES.size()
+	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ttl.add_theme_font_size_override("font_size", 26)
+	ttl.add_theme_color_override("font_color", Color(1.0, 0.74, 0.34))
+	hdr.add_child(ttl)
+
+	var cls := Button.new()
+	cls.text = "KAPAT [B]"
+	cls.custom_minimum_size = Vector2(120, 40)
+	_style_btn(cls, Color(0.50, 0.16, 0.14), Color(0.70, 0.22, 0.18), Color(1.0, 0.55, 0.40), 14)
+	cls.pressed.connect(close_all)
+	hdr.add_child(cls)
+
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sc)
+
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 10)
+	sc.add_child(grid)
+
+	for eid in GameData.ENEMIES.keys():
+		var ec: Dictionary = GameData.ENEMIES[eid]
+		var is_boss: bool = bool(ec["boss"])
+		var is_fly: bool = bool(ec["flying"])
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.custom_minimum_size = Vector2(400, 112)
+		card.add_theme_stylebox_override("panel", _make_style(
+			Color(0.20, 0.10, 0.10, 0.96) if is_boss else Color(0.13, 0.13, 0.16, 0.96),
+			Color(1.0, 0.34, 0.26) if is_boss else (Color(0.45, 0.82, 1.0) if is_fly else Color(0.44, 0.42, 0.38)),
+			2, 10
+		))
+		grid.add_child(card)
+
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		card.add_child(h)
+
+		var ic := TextureRect.new()
+		ic.texture = _get_icon(ec["sprite"])
+		ic.modulate = ec["tint"]
+		ic.custom_minimum_size = Vector2(72, 86)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		h.add_child(ic)
+
+		var iv := VBoxContainer.new()
+		iv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		iv.alignment = BoxContainer.ALIGNMENT_CENTER
+		h.add_child(iv)
+
+		var tag := " [BOSS]" if is_boss else (" [UÇAN]" if is_fly else "")
+		var nl := Label.new()
+		nl.text = ec["name"] + tag
+		nl.add_theme_font_size_override("font_size", 16)
+		nl.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35) if is_boss else Color(1.0, 0.92, 0.65))
+		iv.add_child(nl)
+
+		var sl := Label.new()
+		sl.text = "Can: %d  |  Zırh: %%%d  |  Hız: %d  |  +%dg" % [
+			int(ec["hp"]), int(round(float(ec["armor"]) * 100.0)), int(ec["speed"]), int(ec["gold"])
+		]
+		sl.add_theme_font_size_override("font_size", 12)
+		sl.add_theme_color_override("font_color", Color(0.86, 0.86, 0.82))
+		iv.add_child(sl)
+
+		var cl := Label.new()
+		cl.text = "Karşı: " + str(ec.get("counter", "Genel"))
+		cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cl.add_theme_font_size_override("font_size", 12)
+		cl.add_theme_color_override("font_color", Color(0.55, 0.95, 0.72))
+		iv.add_child(cl)
+
+# ==============================================================================
+# 3. HELP & MECHANICS GUIDE ([H] YARDIM)
+# ==============================================================================
+
+func _build_help_modal() -> void:
+	_help_overlay = ColorRect.new()
+	_help_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_help_overlay.color = Color(0.03, 0.04, 0.06, 0.84)
+	_help_overlay.visible = false
+	add_child(_help_overlay)
+
+	var c := CenterContainer.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_help_overlay.add_child(c)
+
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(1260, 770)
+	p.add_theme_stylebox_override("panel", _make_style(Color(0.08, 0.10, 0.12, 0.97), Color(0.38, 0.92, 0.84), 3, 18))
+	c.add_child(p)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	p.add_child(v)
+
+	var hdr := HBoxContainer.new()
+	v.add_child(hdr)
+
+	var ttl := Label.new()
+	ttl.text = "YARDIM & OYUN REHBERİ — GRAVEHOLL: KALE SAVUNMASI"
+	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ttl.add_theme_font_size_override("font_size", 26)
+	ttl.add_theme_color_override("font_color", Color(0.46, 0.98, 0.88))
+	hdr.add_child(ttl)
+
+	var cls := Button.new()
+	cls.text = "KAPAT [H]"
+	cls.custom_minimum_size = Vector2(120, 40)
+	_style_btn(cls, Color(0.50, 0.16, 0.14), Color(0.70, 0.22, 0.18), Color(1.0, 0.55, 0.40), 14)
+	cls.pressed.connect(close_all)
+	hdr.add_child(cls)
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 14)
+	v.add_child(grid)
+
+	var sections := [
+		{
+			"title": "1. SÜRÜKLE-BIRAK & EVRENSEL BİRLEŞTİRME (MERGE)",
+			"col": Color(0.45, 0.94, 1.0),
+			"body": "• BOŞ PEDE SÜRÜKLE: Kuleyi ücretsiz taşı.\n• AYNI KULEYE SÜRÜKLE: Ücretsiz Üst Seviye! (Svy 3 + 3 → SVY 4 EFSANEVİ!)\n• 8 ÖZEL HİBRİT ÇİFTİ: İki uyumlu kuleyi sürükle → Eşsiz Hibrit Kule doğar ve [M] Tarif Kitabında kalıcı olarak açılır!\n• DİĞER TÜM ÇİFTLER: Herhangi iki farklı kuleyi sürükle → EVRENSEL ELEMENTAL FÜZYON! (Hedef kule diğerinin elementini ve gücünü emer: Alevli, Buzul, Yıldırımlı, Asitli, Delici, Kuşatma, Sarsıcı, Rünlü!)\n• SHIFT + SÜRÜKLE: İki kulenin yerini değiştirmek için Shift basılı tut."
+		},
+		{
+			"title": "2. KONTROLLER, TUZAKLAR & KAMERA",
+			"col": Color(1.0, 0.88, 0.34),
+			"body": "• BOŞ PEDE TIKLA: 9 Kuleli Hızlı İnşa Çarkını açar.\n• KULEYE TIKLA: Yükselt, Birleştir, Hedef Seç veya Sat menüsü.\n• ALT ÇUBUKTAN SÜRÜKLE: Doğrudan boş pede kule kur.\n• [1 - 9]: Kule seç  |  [Q] Diken  •  [W] Gök Yıldırımı  •  [E] Okçu Barikatı\n• [SPACE]: Sonraki dalgayı başlat  |  [WASD / Ok / Orta Tık]: Haritada gez\n• [Fare Tekerleği]: Yakınlaştır / Uzaklaştır\n• [M] Tarif Kitabı  •  [B] Düşman Ansiklopedisi  •  [H] Yardım  •  [ESC] Menü"
+		},
+		{
+			"title": "3. KULE SET SİNERJİLERİ (PASİF TAKIM BONUSLARI)",
+			"col": Color(0.54, 0.98, 0.56),
+			"body": "Sahada belirli kule kombinasyonları bulunduğunda sol üstte Sinerji Rozeti yanar:\n• Alev & Ayaz (Ateş + Buz): Tüm kulelere +%14 Hasar!\n• Fırtına Cephesi (2+ Şimşek/Fırtına): +%14 Saldırı Hızı!\n• Zırh Kırıcılar (Asit + Balista): Tüm kulelere +%22 Zırh Delme!\n• Kuşatma Birliği (2+ Mancınık/Sismik): Alan patlamaları +%22 büyür!\n• Lonca Disiplini (Aynı türden 3+ kule): +%15 Kritik Şansı!\n• Rün Konseyi (Rün + 4+ kule): Tüm kulelere +%12 Menzil!"
+		},
+		{
+			"title": "4. ELEMENTAL KOMBOLAR, UÇANLAR & BOSSLAR",
+			"col": Color(1.0, 0.58, 0.34),
+			"body": "• DONMUŞ + SİSMİK/MANCINIK: +%60 Parçalama Hasarı!\n• ASİT + ATEŞ: +%55 Kimyasal Patlama Hasarı!\n• DONMUŞ + ŞİMŞEK: +%45 İletken Şok + Ekstra Sersemletme!\n• UÇAN DÜŞMANLAR: Sadece Kara kuleleri (Sismik) vuramaz — Balista, Şimşek ve Taş Karakol kur!\n• BÖLGE BOSSLARI: Nekromanser iskelet çağırır; Savaş Şefi, Volkan Lordu ve Buz Kralı yakındaki kuleleri geçici susturur/dondurur — kulelerini yayarak kur!"
+		},
+	]
+
+	for sec in sections:
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var sc_col: Color = sec["col"]
+		card.add_theme_stylebox_override("panel", _make_style(Color(0.11, 0.12, 0.15, 0.96), sc_col.darkened(0.22), 2, 12))
+		grid.add_child(card)
+
+		var sv := VBoxContainer.new()
+		sv.add_theme_constant_override("separation", 8)
+		card.add_child(sv)
+
+		var st := Label.new()
+		st.text = sec["title"]
+		st.add_theme_font_size_override("font_size", 17)
+		st.add_theme_color_override("font_color", sc_col)
+		sv.add_child(st)
+
+		var sb := Label.new()
+		sb.text = sec["body"]
+		sb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sb.add_theme_font_size_override("font_size", 14)
+		sb.add_theme_color_override("font_color", Color(0.92, 0.91, 0.87))
+		sv.add_child(sb)
+
+# ==============================================================================
+# 4. ACHIEVEMENTS PANEL & TOAST (#18 + Hybrid Discovery Toast)
+# ==============================================================================
+
+func _build_achievements() -> void:
+	_ach_overlay = ColorRect.new()
+	_ach_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ach_overlay.color = Color(0.03, 0.04, 0.06, 0.82)
+	_ach_overlay.visible = false
+	add_child(_ach_overlay)
+
+	var c := CenterContainer.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ach_overlay.add_child(c)
+
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(1100, 740)
+	p.add_theme_stylebox_override("panel", _make_style(Color(0.09, 0.09, 0.11, 0.97), Color(0.95, 0.76, 0.28), 3, 18))
+	c.add_child(p)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	p.add_child(v)
+
+	var hdr := HBoxContainer.new()
+	v.add_child(hdr)
+
+	var ttl := Label.new()
+	ttl.text = "BAŞARIMLAR & ÖZEL GÖREVLER (+YILDIZ ÖDÜLLÜ)"
+	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ttl.add_theme_font_size_override("font_size", 26)
+	ttl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.30))
+	hdr.add_child(ttl)
+
+	var cls := Button.new()
+	cls.text = "KAPAT"
+	cls.custom_minimum_size = Vector2(100, 40)
+	_style_btn(cls, Color(0.50, 0.16, 0.14), Color(0.70, 0.22, 0.18), Color(1.0, 0.55, 0.40), 14)
+	cls.pressed.connect(close_all)
+	hdr.add_child(cls)
+
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sc)
+
+	_ach_grid = GridContainer.new()
+	_ach_grid.columns = 2
+	_ach_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ach_grid.add_theme_constant_override("h_separation", 14)
+	_ach_grid.add_theme_constant_override("v_separation", 12)
+	sc.add_child(_ach_grid)
+
+func _refresh_achievements() -> void:
+	for ch in _ach_grid.get_children():
+		ch.queue_free()
+	for ach in SaveManager.ACHIEVEMENTS:
+		var done: bool = bool(_save.unlocked_achievements.get(ach["id"], false))
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.custom_minimum_size = Vector2(500, 96)
+		card.add_theme_stylebox_override("panel", _make_style(
+			Color(0.15, 0.20, 0.12, 0.96) if done else Color(0.12, 0.12, 0.15, 0.92),
+			Color(1.0, 0.86, 0.28) if done else Color(0.35, 0.35, 0.40), 2, 12
+		))
+		_ach_grid.add_child(card)
+
+		var iv := VBoxContainer.new()
+		iv.alignment = BoxContainer.ALIGNMENT_CENTER
+		card.add_child(iv)
+
+		var tl := Label.new()
+		tl.text = ("%s  %s  (+%d ★)" % ["🏆" if done else "🔒", ach["title"], int(ach["bonus_stars"])])
+		tl.add_theme_font_size_override("font_size", 17)
+		tl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.34) if done else Color(0.72, 0.72, 0.78))
+		iv.add_child(tl)
+
+		var dl := Label.new()
+		dl.text = ach["desc"]
+		dl.add_theme_font_size_override("font_size", 14)
+		dl.add_theme_color_override("font_color", Color(0.88, 0.88, 0.84) if done else Color(0.62, 0.62, 0.68))
+		iv.add_child(dl)
+
+func _build_toast() -> void:
+	_toast_panel = PanelContainer.new()
+	_toast_panel.anchor_left = 0.5
+	_toast_panel.anchor_right = 0.5
+	_toast_panel.anchor_top = 0.0
+	_toast_panel.anchor_bottom = 0.0
+	_toast_panel.offset_left = -260
+	_toast_panel.offset_right = 260
+	_toast_panel.offset_top = 74
+	_toast_panel.offset_bottom = 144
+	_toast_panel.visible = false
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.add_theme_stylebox_override("panel", _make_style(Color(0.15, 0.12, 0.05, 0.96), Color(1.0, 0.86, 0.24), 3, 14))
+	add_child(_toast_panel)
+
+	var tv := VBoxContainer.new()
+	tv.alignment = BoxContainer.ALIGNMENT_CENTER
+	_toast_panel.add_child(tv)
+
+	_toast_title = Label.new()
+	_toast_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_title.add_theme_font_size_override("font_size", 18)
+	_toast_title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.32))
+	tv.add_child(_toast_title)
+
+	_toast_desc = Label.new()
+	_toast_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_desc.add_theme_font_size_override("font_size", 14)
+	_toast_desc.add_theme_color_override("font_color", Color(0.95, 0.94, 0.88))
+	tv.add_child(_toast_desc)
+
+func _show_toast(title_txt: String, desc_txt: String, border_col: Color) -> void:
+	_toast_panel.add_theme_stylebox_override("panel", _make_style(Color(0.12, 0.10, 0.08, 0.96), border_col, 3, 14))
+	_toast_title.add_theme_color_override("font_color", border_col.lightened(0.16))
+	_toast_title.text = title_txt
+	_toast_desc.text = desc_txt
+	_toast_panel.visible = true
+	_toast_panel.modulate.a = 0.0
+	_audio.play("card_pick", -3.0, 0.04)
+	var tw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(_toast_panel, "modulate:a", 1.0, 0.25)
+	tw.tween_interval(3.0)
+	tw.tween_property(_toast_panel, "modulate:a", 0.0, 0.45)
+	tw.tween_callback(func(): _toast_panel.visible = false)
+
+func _show_achievement_toast(ach: Dictionary) -> void:
+	_show_toast("BAŞARIM AÇILDI: %s (+%d ★)" % [ach["title"], int(ach["bonus_stars"])], ach["desc"], Color(1.0, 0.86, 0.24))
+
+func _show_hybrid_discovered_toast(hid: String) -> void:
+	if not GameData.TOWERS.has(hid):
+		return
+	var hcfg: Dictionary = GameData.TOWERS[hid]
+	_show_toast("YENİ HİBRİT KEŞFEDİLDİ: %s!" % hcfg["name"], "Tarif Kitabına ([M]) kalıcı olarak eklendi!", Color(0.42, 0.94, 1.0))
+
+# ==============================================================================
+# 5. PAUSE & SETTINGS MENU (#19 — ESC)
+# ==============================================================================
+
+func _build_pause_settings() -> void:
+	_pause_overlay = ColorRect.new()
+	_pause_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause_overlay.color = Color(0.03, 0.04, 0.06, 0.78)
+	_pause_overlay.visible = false
+	add_child(_pause_overlay)
+
+	var c := CenterContainer.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause_overlay.add_child(c)
+
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(600, 560)
+	p.add_theme_stylebox_override("panel", _make_style(Color(0.10, 0.10, 0.12, 0.97), Color(0.92, 0.76, 0.30), 3, 18))
+	c.add_child(p)
+
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 13)
+	p.add_child(v)
+
+	_pause_title_lbl = Label.new()
+	_pause_title_lbl.text = "OYUN MENÜSÜ & AYARLAR"
+	_pause_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pause_title_lbl.add_theme_font_size_override("font_size", 28)
+	_pause_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.32))
+	v.add_child(_pause_title_lbl)
+
+	_music_slider = _add_slider_row(v, "Müzik Sesi", 0.0, 1.0, 0.05, float(_save.settings["music_vol"]), func(val: float):
+		_save.settings["music_vol"] = val
+		_audio.set_music_volume(val)
+		_save.save_data()
+	)
+	_sfx_slider = _add_slider_row(v, "Efekt Sesi", 0.0, 1.0, 0.05, float(_save.settings["sfx_vol"]), func(val: float):
+		_save.settings["sfx_vol"] = val
+		_audio.set_sfx_volume(val)
+		_save.save_data()
+	)
+	_pan_slider = _add_slider_row(v, "Kamera Hızı", 0.5, 2.0, 0.1, float(_save.settings["pan_speed"]), func(val: float):
+		_save.settings["pan_speed"] = val
+		_camera.pan_speed_mult = val
+		_save.save_data()
+	)
+
+	_chk_fullscreen = CheckButton.new()
+	_chk_fullscreen.text = "Tam Ekran Modu"
+	_chk_fullscreen.button_pressed = bool(_save.settings["fullscreen"])
+	_chk_fullscreen.add_theme_font_size_override("font_size", 16)
+	_chk_fullscreen.toggled.connect(func(on: bool):
+		_save.settings["fullscreen"] = on
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+		_save.save_data()
+	)
+	v.add_child(_chk_fullscreen)
+
+	_chk_dmg_nums = CheckButton.new()
+	_chk_dmg_nums.text = "Hasar Sayılarını Göster"
+	_chk_dmg_nums.button_pressed = bool(_save.settings["show_damage_nums"])
+	_chk_dmg_nums.add_theme_font_size_override("font_size", 16)
+	_chk_dmg_nums.toggled.connect(func(on: bool):
+		_save.settings["show_damage_nums"] = on
+		_save.save_data()
+		settings_changed.emit()
+	)
+	v.add_child(_chk_dmg_nums)
+
+	_pause_battle_btns = HBoxContainer.new()
+	_pause_battle_btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	_pause_battle_btns.add_theme_constant_override("separation", 10)
+	v.add_child(_pause_battle_btns)
+
+	var b_rst := Button.new()
+	b_rst.text = "YENİDEN"
+	b_rst.custom_minimum_size = Vector2(130, 44)
+	_style_btn(b_rst, Color(0.45, 0.32, 0.14), Color(0.60, 0.44, 0.18), Color(1.0, 0.80, 0.34), 14)
+	b_rst.pressed.connect(func():
+		close_all()
+		restart_pressed.emit()
+	)
+	_pause_battle_btns.add_child(b_rst)
+
+	var b_map := Button.new()
+	b_map.text = "BÖLGELER"
+	b_map.custom_minimum_size = Vector2(130, 44)
+	_style_btn(b_map, Color(0.20, 0.30, 0.44), Color(0.28, 0.42, 0.60), Color(0.58, 0.84, 1.0), 14)
+	b_map.pressed.connect(func():
+		close_all()
+		return_to_map_pressed.emit()
+	)
+	_pause_battle_btns.add_child(b_map)
+
+	var b_menu := Button.new()
+	b_menu.text = "ANA MENÜ"
+	b_menu.custom_minimum_size = Vector2(130, 44)
+	_style_btn(b_menu, Color(0.36, 0.22, 0.36), Color(0.50, 0.30, 0.50), Color(0.86, 0.62, 1.0), 14)
+	b_menu.pressed.connect(func():
+		close_all()
+		return_to_main_menu_pressed.emit()
+	)
+	_pause_battle_btns.add_child(b_menu)
+
+	var brow2 := HBoxContainer.new()
+	brow2.alignment = BoxContainer.ALIGNMENT_CENTER
+	brow2.add_theme_constant_override("separation", 12)
+	v.add_child(brow2)
+
+	var b_res := Button.new()
+	b_res.text = "DEVAM ET"
+	b_res.custom_minimum_size = Vector2(190, 48)
+	_style_btn(b_res, Color(0.18, 0.48, 0.22), Color(0.26, 0.62, 0.30), Color(0.65, 0.96, 0.48), 16)
+	b_res.pressed.connect(func():
+		close_all()
+		resume_pressed.emit()
+	)
+	brow2.add_child(b_res)
+
+	var b_quit := Button.new()
+	b_quit.text = "OYUNDAN ÇIK"
+	b_quit.custom_minimum_size = Vector2(160, 48)
+	_style_btn(b_quit, Color(0.48, 0.14, 0.14), Color(0.68, 0.20, 0.18), Color(1.0, 0.48, 0.38), 15)
+	b_quit.pressed.connect(func():
+		_save.save_data()
+		quit_game_pressed.emit()
+	)
+	brow2.add_child(b_quit)
+
+func _add_slider_row(parent: VBoxContainer, label_txt: String, mn: float, mx: float, step: float, val: float, cb: Callable) -> HSlider:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	parent.add_child(h)
+	var l := Label.new()
+	l.text = label_txt
+	l.custom_minimum_size = Vector2(150, 0)
+	l.add_theme_font_size_override("font_size", 16)
+	h.add_child(l)
+	var sl := HSlider.new()
+	sl.min_value = mn; sl.max_value = mx; sl.step = step; sl.value = val
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sl.value_changed.connect(cb)
+	h.add_child(sl)
+	return sl
+
+func _apply_saved_settings() -> void:
+	_audio.set_music_volume(float(_save.settings.get("music_vol", 0.55)))
+	_audio.set_sfx_volume(float(_save.settings.get("sfx_vol", 0.80)))
+	_camera.pan_speed_mult = float(_save.settings.get("pan_speed", 1.0))
