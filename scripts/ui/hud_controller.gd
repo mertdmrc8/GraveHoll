@@ -36,6 +36,11 @@ var _top_bar: PanelContainer       # Top-Left War-Crest Plaque
 var _top_right_bar: PanelContainer # Top-Right Forged Utility Plaque
 var _tactical_tray: PanelContainer # Bottom-Left Carved Oak Spells & Wave Call Tray
 var _synergy_bar: HBoxContainer
+var _streak_panel: PanelContainer
+var _streak_lbl: Label
+var _streak_bar: ProgressBar
+var _last_streak_count: int = 0
+var _last_gold_val: int = -1
 var _lbl_lives: Label
 var _lbl_gold: Label
 var _lbl_wave: Label
@@ -385,6 +390,45 @@ func _build_ui() -> void:
 	_synergy_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_synergy_bar.visible = false
 	root.add_child(_synergy_bar)
+
+	# Live Kill Streak & Gold Multiplier Pill (Top-Right right under utility plaque!)
+	_streak_panel = PanelContainer.new()
+	_streak_panel.anchor_left = 1.0; _streak_panel.anchor_right = 1.0
+	_streak_panel.anchor_top = 0.0; _streak_panel.anchor_bottom = 0.0
+	_streak_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_streak_panel.offset_right = -16; _streak_panel.offset_top = 86
+	_streak_panel.custom_minimum_size = Vector2(248, 52)
+	_streak_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_streak_panel.visible = false
+	_streak_panel.add_theme_stylebox_override("panel", UiTheme.panel_stone(true, Color(1.0, 0.94, 0.78), 14, 7))
+	root.add_child(_streak_panel)
+
+	var st_v := VBoxContainer.new()
+	st_v.add_theme_constant_override("separation", 4)
+	st_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_streak_panel.add_child(st_v)
+
+	_streak_lbl = Label.new()
+	_streak_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiTheme.style_label(_streak_lbl, 15, UiTheme.COL_GOLD, true, 3)
+	_streak_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	st_v.add_child(_streak_lbl)
+
+	_streak_bar = ProgressBar.new()
+	_streak_bar.custom_minimum_size = Vector2(214, 8)
+	_streak_bar.max_value = 1.0
+	_streak_bar.value = 1.0
+	_streak_bar.show_percentage = false
+	_streak_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb_bg := StyleBoxFlat.new()
+	sb_bg.bg_color = Color(0.10, 0.08, 0.07, 0.92)
+	sb_bg.set_corner_radius_all(4)
+	var sb_fill := StyleBoxFlat.new()
+	sb_fill.bg_color = Color(1.0, 0.78, 0.16, 0.98)
+	sb_fill.set_corner_radius_all(4)
+	_streak_bar.add_theme_stylebox_override("background", sb_bg)
+	_streak_bar.add_theme_stylebox_override("fill", sb_fill)
+	st_v.add_child(_streak_bar)
 
 	# Royal Parchment Scroll Wave Announcement Banner (Top-Center Open Sky!)
 	_wave_banner = PanelContainer.new()
@@ -1398,6 +1442,7 @@ func _connect_state_signals() -> void:
 	_gs.lives_changed.connect(_on_lives_changed)
 	_gs.wave_changed.connect(_on_wave_changed)
 	_gs.synergies_changed.connect(_on_synergies_changed)
+	_gs.streak_changed.connect(_on_streak_changed)
 	_gs.trap_cooldown_changed.connect(_on_trap_cd_changed)
 	_gs.card_draft_requested.connect(show_card_draft)
 	if _save != null:
@@ -1435,8 +1480,40 @@ func _on_synergies_changed(active: Array) -> void:
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sh.add_child(lbl)
 
+func _on_streak_changed(count: int, bonus_pct: int, timer_ratio: float) -> void:
+	if _streak_panel == null or not is_instance_valid(_streak_panel):
+		return
+	if count < 3 or _gs.is_in_menu or _top_bar == null or not _top_bar.visible:
+		_streak_panel.visible = false
+		_last_streak_count = count
+		return
+	_streak_panel.visible = true
+	var bonus_str := ("  •  +%d%% %s" % [bonus_pct, Loc.t("ALTIN", "GOLD")]) if bonus_pct > 0 else ""
+	_streak_lbl.text = "★ %dx %s%s" % [count, Loc.t("SERİ", "STREAK"), bonus_str]
+	var col := Color(1.0, 0.86, 0.28)
+	if count >= 35: col = Color(1.0, 0.42, 0.18)
+	elif count >= 20: col = Color(1.0, 0.62, 0.16)
+	elif count >= 10: col = Color(1.0, 0.78, 0.20)
+	_streak_lbl.add_theme_color_override("font_color", col)
+	_streak_bar.value = clampf(timer_ratio, 0.0, 1.0)
+	var fill_sb := _streak_bar.get_theme_stylebox("fill")
+	if fill_sb is StyleBoxFlat:
+		(fill_sb as StyleBoxFlat).bg_color = col
+	if count > _last_streak_count:
+		_streak_panel.pivot_offset = _streak_panel.size * 0.5
+		_streak_panel.scale = Vector2(1.16, 1.16) if count in [5, 10, 20, 35, 50] else Vector2(1.06, 1.06)
+		var tw := create_tween()
+		tw.tween_property(_streak_panel, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_last_streak_count = count
+
 func _on_gold_changed(gold: int) -> void:
 	_lbl_gold.text = "%dg" % gold
+	if _last_gold_val >= 0 and (gold - _last_gold_val) >= 25 and _lbl_gold.visible:
+		_lbl_gold.pivot_offset = _lbl_gold.size * 0.5
+		_lbl_gold.scale = Vector2(1.26, 1.26)
+		var tw := create_tween()
+		tw.tween_property(_lbl_gold, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_last_gold_val = gold
 	for tid in _tower_buttons.keys():
 		var info: Dictionary = _tower_buttons[tid]
 		var cost: int = int(GameData.TOWERS[tid]["cost"])
@@ -1568,6 +1645,8 @@ func _set_battle_hud_visible(vis: bool) -> void:
 	_bottom_dock.visible = vis
 	if not vis and _synergy_bar != null:
 		_synergy_bar.visible = false
+	if not vis and _streak_panel != null:
+		_streak_panel.visible = false
 
 func show_main_menu(vis: bool, can_resume: bool = false) -> void:
 	_can_resume_battle = can_resume
@@ -1692,10 +1771,12 @@ func show_end_screen(won: bool, mvp_line: String = "") -> void:
 		stars_txt = "\n%s: " % Loc.t("Kazanılan Yıldız", "Stars Earned") + "★".repeat(mini(3, s)) + ((" (+%d %s)" % [maxi(0, s - 3), Loc.t("Zorluk Bonusu", "Difficulty Bonus")]) if s > 3 else "")
 	_end_title.text = (Loc.t("ZAFER! %s TEMİZLENDİ", "VICTORY! %s CLEARED") % _gs.current_level_id) if won else Loc.t("KALE DÜŞTÜ...", "THE KEEP HAS FALLEN...")
 	var mvp_part := ("\n%s: " % Loc.t("MVP Kule", "MVP Tower") + mvp_line) if not mvp_line.is_empty() else ""
-	_end_stats.text = "%s: %s (%s)%s\n%s: %d / %d  |  %s: %d\n%s: %d  |  %s: %d%s" % [
+	_end_stats.text = "%s: %s (%s)%s\n%s: %d / %d  |  %s: %d  |  %s: %dx\n%s: %d  |  %s: %d  |  %s: %d%s" % [
 		Loc.t("Seviye", "Level"), Loc.tr_str(_gs.current_level_name), Loc.tr_str(GameData.DIFFICULTIES[_gs.difficulty_id]["label"]), stars_txt,
 		Loc.t("Dalga", "Wave"), _gs.current_wave, _gs.level_waves_total,
 		Loc.t("Yenilen Düşman", "Enemies Slain"), _gs.enemies_killed,
+		Loc.t("En Yüksek Seri", "Best Streak"), _gs.max_kill_streak,
+		Loc.t("Kusursuz Dalga", "Perfect Waves"), _gs.perfect_waves,
 		Loc.t("Elemental Kombo", "Elemental Combos"), _gs.combos_triggered,
 		Loc.t("Kart", "Cards"), _gs.cards_collected.size(), mvp_part
 	]

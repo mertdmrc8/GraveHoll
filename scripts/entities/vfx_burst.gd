@@ -210,6 +210,14 @@ static func spawn_merge_burst(parent: Node, pos: Vector2, col: Color, is_legenda
 	spawn_hit_sparks(parent, pos + Vector2(0, -36), col)
 	spawn_hit_sparks(parent, pos + Vector2(0, -54), Color(1.0, 0.94, 0.50))
 
+static func spawn_gold_fountain(parent: Node, pos: Vector2, coin_count: int = 3, is_jackpot: bool = false) -> void:
+	var f := _GoldCoinFountain.new()
+	f.position = pos
+	f.coin_count = clampi(coin_count, 1, 20)
+	f.is_jackpot = is_jackpot
+	f.z_index = 215
+	parent.add_child(f)
+
 static func spawn_popup(parent: Node, pos: Vector2, text_str: String, col: Color = Color.WHITE, font_size: int = 20, big: bool = false) -> void:
 	var lbl: Label = null
 	while not _popup_pool.is_empty():
@@ -369,3 +377,72 @@ class _HitSparks extends Node2D:
 			var tip := v * p
 			var tail := v * maxf(0.0, p - 0.35)
 			draw_line(tail, tip, c, 3.0 * (1.0 - p * 0.4), true)
+
+class _GoldCoinFountain extends Node2D:
+	var coin_count: int = 3
+	var is_jackpot: bool = false
+	var _coins: Array[Dictionary] = []
+	var _t: float = 0.0
+	var _dur: float = 0.90
+
+	func _ready() -> void:
+		_dur = 1.25 if is_jackpot else 0.85
+		for _i in coin_count:
+			var spread := 145.0 if is_jackpot else 78.0
+			var up_min := -285.0 if is_jackpot else -195.0
+			var up_max := -155.0 if is_jackpot else -115.0
+			_coins.append({
+				"pos": Vector2(randf_range(-8.0, 8.0), randf_range(-16.0, -4.0)),
+				"vel": Vector2(randf_range(-spread, spread), randf_range(up_min, up_max)),
+				"floor_y": randf_range(-4.0, 14.0),
+				"phase": randf() * TAU,
+				"spin_spd": randf_range(11.0, 18.0),
+				"radius": randf_range(5.4, 7.6) if is_jackpot else randf_range(4.4, 6.0),
+				"bounced": false,
+			})
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if _t >= _dur:
+			queue_free()
+			return
+		var grav := 620.0
+		for c in _coins:
+			var vel: Vector2 = c["vel"]
+			var p: Vector2 = c["pos"]
+			vel.y += grav * delta
+			p += vel * delta
+			var fy: float = float(c["floor_y"])
+			if p.y >= fy and vel.y > 0.0:
+				p.y = fy
+				vel.y = -vel.y * 0.44
+				vel.x *= 0.76
+				c["bounced"] = true
+			c["pos"] = p
+			c["vel"] = vel
+			c["phase"] = float(c["phase"]) + float(c["spin_spd"]) * delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var fade_start := _dur * 0.68
+		var alpha := 1.0 if _t < fade_start else clampf(1.0 - (_t - fade_start) / maxf(0.05, _dur - fade_start), 0.0, 1.0)
+		for c in _coins:
+			var p: Vector2 = c["pos"]
+			var r: float = float(c["radius"])
+			var spin_w: float = maxf(0.24, absf(cos(float(c["phase"]))))
+			var fy: float = float(c["floor_y"])
+			# Soft ground shadow beneath bouncing coin
+			var h_dist := maxf(0.0, fy - p.y)
+			var sh_scale := clampf(1.0 - h_dist * 0.008, 0.35, 1.0)
+			draw_circle(Vector2(p.x, fy + 3.0), r * 0.72 * sh_scale, Color(0.04, 0.03, 0.02, 0.28 * alpha))
+			# Spinning 3D-illusion gold coin
+			draw_set_transform(p, 0.0, Vector2(spin_w, 1.0))
+			draw_circle(Vector2.ZERO, r + 1.1, Color(0.55, 0.34, 0.06, alpha))
+			draw_circle(Vector2.ZERO, r, Color(1.0, 0.84, 0.20, alpha))
+			draw_circle(Vector2(-r * 0.22, -r * 0.24), r * 0.42, Color(1.0, 0.98, 0.76, alpha * 0.92))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			if is_jackpot and alpha > 0.35:
+				var gl := 0.5 + 0.5 * sin(float(c["phase"]) * 1.4)
+				if gl > 0.72:
+					draw_line(p + Vector2(-4.0, 0.0), p + Vector2(4.0, 0.0), Color(1.0, 0.98, 0.80, alpha * 0.85), 1.6, true)
+					draw_line(p + Vector2(0.0, -4.0), p + Vector2(0.0, 4.0), Color(1.0, 0.98, 0.80, alpha * 0.85), 1.6, true)

@@ -39,11 +39,14 @@ func _initialize() -> void:
 					failed += 1
 					push_error("[UI %s] MainMenu panel off-screen: %s" % [sz, c.get_global_rect()])
 
-		# Check 2: Active Battle Floating HUD Clusters bounds + ZERO overlap!
+		# Check 2: Active Battle Floating HUD Clusters + Kill Streak Pill bounds + ZERO overlap!
+		gs.is_in_menu = false
 		hud.show_campaign_map(false)
+		for _s in 12:
+			gs.register_kill_streak()
 		await process_frame
 		await process_frame
-		for panel in [hud._top_bar, hud._top_right_bar, hud._tactical_tray, hud._bottom_dock]:
+		for panel in [hud._top_bar, hud._top_right_bar, hud._streak_panel, hud._tactical_tray, hud._bottom_dock]:
 			if panel != null and panel.is_visible_in_tree():
 				if not screen.encloses(panel.get_global_rect()):
 					failed += 1
@@ -52,6 +55,10 @@ func _initialize() -> void:
 		if hud._top_bar.get_global_rect().intersects(hud._top_right_bar.get_global_rect()):
 			failed += 1
 			push_error("[UI %s] Top-Left & Top-Right clusters overlap!" % sz)
+		if hud._streak_panel != null and hud._streak_panel.is_visible_in_tree():
+			if hud._streak_panel.get_global_rect().intersects(hud._top_right_bar.get_global_rect()):
+				failed += 1
+				push_error("[UI %s] Streak pill overlaps Top-Right bar!" % sz)
 		if hud._tactical_tray.get_global_rect().intersects(hud._bottom_dock.get_global_rect()):
 			failed += 1
 			push_error("[UI %s] Bottom-Left Tactical Tray & Bottom-Right Dock overlap!" % sz)

@@ -145,7 +145,7 @@ func set_sfx_volume(v: float) -> void:
 	sfx_volume = clampf(v, 0.0, 1.0)
 	_apply_bus_gains()
 
-func play(key: String, volume_db: float = -6.0, pitch_jitter: float = 0.08) -> void:
+func play(key: String, volume_db: float = -6.0, pitch_jitter: float = 0.08, base_pitch: float = 1.0) -> void:
 	if muted or sfx_volume <= 0.01 or not _streams.has(key):
 		return
 	var p := _players[_next_idx]
@@ -153,7 +153,7 @@ func play(key: String, volume_db: float = -6.0, pitch_jitter: float = 0.08) -> v
 	p.bus = &"UI" if key in UI_KEYS else &"SFX"
 	p.stream = _randomizers[key] if _randomizers.has(key) else _streams[key]
 	p.volume_db = volume_db
-	p.pitch_scale = randf_range(1.0 - pitch_jitter * 0.5, 1.0 + pitch_jitter * 0.5)
+	p.pitch_scale = clampf(base_pitch + randf_range(-pitch_jitter * 0.5, pitch_jitter * 0.5), 0.5, 2.0)
 	p.play()
 	if key in ["wave_horn", "base_hit"]:
 		duck_music(-7.5, 0.50)

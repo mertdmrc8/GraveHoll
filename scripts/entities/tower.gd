@@ -256,7 +256,7 @@ func get_upgrade_cost() -> int:
 	return int(GameData.TOWERS[tower_id]["upgrade_costs"][level])
 
 func get_sell_value() -> int:
-	return int(round(float(total_invested) * 0.72))
+	return int(round(float(total_invested) * 0.75))
 
 func upgrade() -> void:
 	if not can_upgrade():

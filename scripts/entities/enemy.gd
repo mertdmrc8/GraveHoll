@@ -21,6 +21,7 @@ var gold_reward: int = 10
 var lives_damage: int = 1
 var is_flying: bool = false
 var is_boss: bool = false
+var is_golden: bool = false
 var boss_skill: String = ""
 var is_enraged: bool = false
 var heals_allies: bool = false
@@ -98,6 +99,9 @@ func setup(p_id: String, waypoints: Array[Vector2], wave_scale: float, gs: GameS
 	lives_damage = int(cfg["lives"])
 	is_flying = bool(cfg["flying"])
 	is_boss = bool(cfg["boss"])
+	is_golden = (not is_boss) and (randf() < 0.06)
+	if is_golden:
+		gold_reward = int(round(float(gold_reward) * 3.0))
 	boss_skill = str(cfg.get("boss_skill", ""))
 	heals_allies = bool(cfg.get("heals_allies", false))
 	_sprite_height = float(cfg["height"])
@@ -153,6 +157,10 @@ func setup(p_id: String, waypoints: Array[Vector2], wave_scale: float, gs: GameS
 		_shader_mat.set_shader_parameter("outline_strength", 0.92)
 		_shader_mat.set_shader_parameter("outline_px", 3.2)
 		_shader_mat.set_shader_parameter("outline_color", Color(0.36, 0.92, 1.0) if boss_skill == "frost_nova" else Color(1.0, 0.34, 0.16))
+	elif is_golden:
+		_shader_mat.set_shader_parameter("outline_strength", 0.96)
+		_shader_mat.set_shader_parameter("outline_px", 2.8)
+		_shader_mat.set_shader_parameter("outline_color", Color(1.0, 0.88, 0.22))
 	elif max_shield > 0.0:
 		_shader_mat.set_shader_parameter("outline_strength", 0.72)
 		_shader_mat.set_shader_parameter("outline_px", 2.2)
@@ -440,21 +448,34 @@ func take_damage(raw_dmg: float, armor_pierce: float = 0.0, dmg_tag: String = "n
 	if acid_timer > 0.0:
 		dmg *= (1.0 + acid_vuln)
 
-	# Elemental Combos!
+	# Elemental Combos with Dopamine Callouts + Instant +5g Combo Bounty!
 	var triggered_combo := false
+	var combo_label := ""
+	var combo_col := Color(1.0, 0.92, 0.36)
 	if slow_timer > 0.0 and (dmg_tag == "seismic" or dmg_tag == "catapult"):
 		dmg *= (1.0 + 0.60 * _game_state.combo_mult)
 		triggered_combo = true
+		combo_label = Loc.t("BUZ KIRILDI!", "SHATTER!")
+		combo_col = Color(0.52, 0.96, 1.0)
 	elif acid_timer > 0.0 and dmg_tag == "fire":
 		dmg *= (1.0 + 0.55 * _game_state.combo_mult)
 		triggered_combo = true
+		combo_label = Loc.t("ASİT PATLAMASI!", "MELTDOWN!")
+		combo_col = Color(0.76, 1.0, 0.28)
 	elif slow_timer > 0.0 and dmg_tag == "lightning":
 		dmg *= (1.0 + 0.45 * _game_state.combo_mult)
 		apply_stun(0.45)
 		triggered_combo = true
+		combo_label = Loc.t("SÜPER İLETKEN!", "OVERLOAD!")
+		combo_col = Color(0.68, 0.88, 1.0)
 
 	if triggered_combo:
 		_game_state.combos_triggered += 1
+		_game_state.add_gold(5)
+		if _vfx_parent != null:
+			VfxBurst.spawn_ring(_vfx_parent, position + Vector2(0, -_sprite_height * 0.4), 76.0, combo_col, 0.32, 4.2)
+			VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -_sprite_height - 22.0), "%s +5g" % combo_label, combo_col, 19, true)
+			VfxBurst.spawn_gold_fountain(_vfx_parent, position + Vector2(0, -24.0), 2, false)
 		if _game_state.combos_triggered >= 15 and _game_state.save_mgr != null:
 			_game_state.save_mgr.try_unlock_achievement("combo_15")
 
@@ -470,7 +491,7 @@ func take_damage(raw_dmg: float, armor_pierce: float = 0.0, dmg_tag: String = "n
 		var rem := dmg - absorbed
 		if shield <= 0.0 and _vfx_parent != null:
 			VfxBurst.spawn_ring(_vfx_parent, position + Vector2(0, -_sprite_height * 0.45), 62.0, Color(0.48, 0.88, 1.0, 0.92), 0.30, 4.0)
-			if not is_boss:
+			if not is_boss and not is_golden:
 				_shader_mat.set_shader_parameter("outline_strength", 0.0)
 		hp -= rem
 	else:
@@ -501,12 +522,16 @@ func take_damage(raw_dmg: float, armor_pierce: float = 0.0, dmg_tag: String = "n
 		is_dead = true
 		var reward := maxi(1, int(round(float(gold_reward) * _game_state.gold_mult)))
 		if _vfx_parent != null:
-			var dcol := Color(1.0, 0.54, 0.14)
-			if slow_timer > 0.0: dcol = Color(0.36, 0.92, 1.0)
-			elif acid_timer > 0.0: dcol = Color(0.48, 1.0, 0.26)
-			elif dmg_tag == "lightning": dcol = Color(0.62, 0.84, 1.0)
+			var dcol := Color(1.0, 0.88, 0.24) if is_golden else Color(1.0, 0.54, 0.14)
+			if not is_golden:
+				if slow_timer > 0.0: dcol = Color(0.36, 0.92, 1.0)
+				elif acid_timer > 0.0: dcol = Color(0.48, 1.0, 0.26)
+				elif dmg_tag == "lightning": dcol = Color(0.62, 0.84, 1.0)
 			VfxBurst.spawn_death_collapse(_vfx_parent, position, _single_tex, _death_scale, _sprite.flip_h, _base_tint, _sprite_height, dcol)
-			VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -16), "+%dg" % reward, Color(1.0, 0.88, 0.28), 18, false)
+			var coin_cnt := 16 if is_boss else (11 if is_golden else (6 if max_hp >= 550.0 else 3))
+			VfxBurst.spawn_gold_fountain(_vfx_parent, position, coin_cnt, is_boss or is_golden)
+			if is_golden:
+				VfxBurst.spawn_ring(_vfx_parent, position + Vector2(0, -24.0), 125.0, Color(1.0, 0.88, 0.22, 0.95), 0.45, 5.5)
 		if is_boss and _game_state.save_mgr != null:
 			_game_state.save_mgr.try_unlock_achievement("boss_slayer")
 		died.emit(self, reward)
@@ -546,8 +571,20 @@ func _draw() -> void:
 			draw_circle(sp, 3.6, Color(1.0, 0.92, 0.24, 0.95))
 			draw_circle(sp, 1.6, Color(1.0, 1.0, 0.85))
 
-	# Live animated status effect overlays (flames, acid bubbles, frost crystals!)
+	# Live animated status effect overlays (flames, acid bubbles, frost crystals, golden treasure aura!)
 	var fx_t := float(Time.get_ticks_msec()) * 0.006
+	if is_golden:
+		draw_set_transform(Vector2(0.0, 3.0), 0.0, Vector2(1.0, 0.45))
+		var pulse_r := _sprite_height * (0.42 + 0.05 * sin(fx_t * 2.2))
+		draw_circle(Vector2.ZERO, pulse_r, Color(1.0, 0.86, 0.18, 0.22))
+		draw_arc(Vector2.ZERO, pulse_r, 0.0, TAU, 22, Color(1.0, 0.90, 0.28, 0.85), 2.8, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		for gi in 4:
+			var ang := fx_t * 1.4 + float(gi) * TAU * 0.25
+			var gp := Vector2(cos(ang) * 20.0, -_sprite_height * 0.52 + sin(ang * 1.3) * 14.0)
+			var twk := 0.55 + 0.45 * sin(fx_t * 3.5 + float(gi) * 1.7)
+			draw_line(gp + Vector2(-4.5 * twk, 0.0), gp + Vector2(4.5 * twk, 0.0), Color(1.0, 0.96, 0.65, 0.92), 2.0, true)
+			draw_line(gp + Vector2(0.0, -4.5 * twk), gp + Vector2(0.0, 4.5 * twk), Color(1.0, 0.96, 0.65, 0.92), 2.0, true)
 	if burn_timer > 0.0:
 		for fi in 3:
 			var cyc := fmod(fx_t * 0.9 + float(fi) * 0.33, 1.0)

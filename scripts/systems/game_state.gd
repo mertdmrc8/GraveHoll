@@ -7,6 +7,7 @@ signal wave_changed(wave_idx: int, total_waves: int, title: String, active: bool
 signal stats_changed()
 signal synergies_changed(active: Array)
 signal trap_cooldown_changed(trap_id: String, remaining: float, total: float)
+signal streak_changed(count: int, bonus_pct: int, timer_ratio: float)
 signal card_draft_requested(cards: Array)
 signal game_ended(won: bool)
 
@@ -37,6 +38,12 @@ var is_in_menu: bool = true
 var enemies_killed: int = 0
 var total_gold_earned: int = 165
 var combos_triggered: int = 0
+var kill_streak: int = 0
+var max_kill_streak: int = 0
+var streak_timer: float = 0.0
+var leaked_this_wave: bool = false
+var perfect_waves: int = 0
+const STREAK_WINDOW := 3.4
 var hybrids_built_this_run: Dictionary = {}
 var cards_collected: Array[Dictionary] = []
 
@@ -104,6 +111,11 @@ func reset_run(start_gold: int = -1) -> void:
 	enemies_killed = 0
 	total_gold_earned = gold
 	combos_triggered = 0
+	kill_streak = 0
+	max_kill_streak = 0
+	streak_timer = 0.0
+	leaked_this_wave = false
+	perfect_waves = 0
 	hybrids_built_this_run.clear()
 	cards_collected.clear()
 
@@ -136,6 +148,7 @@ func reset_run(start_gold: int = -1) -> void:
 	lives_changed.emit(lives, max_lives)
 	wave_changed.emit(0, level_waves_total, current_level_name + " • Hazırlık", false)
 	synergies_changed.emit(active_synergies)
+	streak_changed.emit(0, 0, 0.0)
 	for tid in trap_cooldowns.keys():
 		trap_cooldown_changed.emit(tid, 0.0, GameData.TRAPS[tid]["cooldown"])
 
@@ -271,6 +284,34 @@ func tick_traps(delta: float) -> void:
 			var tot: float = GameData.TRAPS[tid]["cooldown"] * trap_cd_mult
 			trap_cooldown_changed.emit(tid, rem, maxf(1.0, tot))
 
+func get_streak_bonus_pct(count: int = -1) -> int:
+	var c := kill_streak if count < 0 else count
+	if c >= 35: return 25
+	if c >= 20: return 18
+	if c >= 10: return 10
+	if c >= 5: return 5
+	return 0
+
+func register_kill_streak() -> Dictionary:
+	kill_streak += 1
+	if kill_streak > max_kill_streak:
+		max_kill_streak = kill_streak
+	streak_timer = STREAK_WINDOW
+	var bonus_pct := get_streak_bonus_pct(kill_streak)
+	var milestone := kill_streak in [5, 10, 20, 35, 50]
+	streak_changed.emit(kill_streak, bonus_pct, 1.0)
+	return {"streak": kill_streak, "bonus_pct": bonus_pct, "milestone": milestone}
+
+func tick_streak(delta: float) -> void:
+	if kill_streak <= 0:
+		return
+	streak_timer = maxf(0.0, streak_timer - delta)
+	if streak_timer <= 0.0:
+		kill_streak = 0
+		streak_changed.emit(0, 0, 0.0)
+	else:
+		streak_changed.emit(kill_streak, get_streak_bonus_pct(kill_streak), streak_timer / STREAK_WINDOW)
+
 func is_trap_ready(trap_id: String) -> bool:
 	return trap_cooldowns.get(trap_id, 999.0) <= 0.0
 
@@ -322,21 +363,21 @@ func apply_draft_card(card: Dictionary) -> void:
 			dmg_mult += 0.08
 		"cc_mult": cc_mult += val
 		"legendary_seal":
-			dmg_mult += 0.26
-			spd_mult += 0.18
-			add_gold(100)
+			dmg_mult += 0.20
+			spd_mult += 0.14
+			add_gold(90)
 		"rune_double":
-			rune_aura_mult += 0.85
-			rng_mult += 0.12
+			rune_aura_mult += 0.75
+			rng_mult += 0.15
 		"royal_treasury":
 			add_gold(int(val))
-			heal_castle(5)
+			heal_castle(4)
 		"cursed_dmg":
 			dmg_mult += val
 			lives = maxi(1, lives - 3)
 			lives_changed.emit(lives, max_lives)
 		"cursed_haste":
 			spd_mult += val
-			gold_mult += 0.35
+			gold_mult += 0.28
 			enemy_speed_mult += 0.12
 	stats_changed.emit()

@@ -52,6 +52,8 @@ var _pad_dragging: bool = false
 
 # Wave Spawner & Active Battle State
 var _has_active_battle: bool = false
+var _boss_killed_this_wave: bool = false
+var _hitstop_active: bool = false
 var _spawn_queue: Array[Dictionary] = []
 var _wave_elapsed: float = 0.0
 var _auto_wave_timer: float = 0.0
@@ -657,6 +659,8 @@ func _start_next_wave() -> void:
 	_road_chevrons.visible = false
 	_state.current_wave += 1
 	_state.wave_active = true
+	_state.leaked_this_wave = false
+	_boss_killed_this_wave = false
 	var waves := GameData.get_waves_for(_state.current_wave_set)
 	var wcfg: Dictionary = waves[mini(_state.current_wave - 1, waves.size() - 1)]
 	_state.wave_changed.emit(_state.current_wave, _state.level_waves_total, _state.current_level_name + " • " + wcfg["title"], true)
@@ -685,7 +689,7 @@ func _start_next_wave() -> void:
 
 func _spawn_enemy(enemy_id: String, lane_idx: int = 0, custom_pos: Vector2 = Vector2.INF, custom_wp: int = -1, custom_lane: Array = []) -> void:
 	var e := EnemyEntity.new()
-	var wave_scale := (1.0 + float(_state.current_wave - 1) * 0.115) * _state.level_hp_mult
+	var wave_scale := pow(1.078, float(maxi(0, _state.current_wave - 1))) * _state.level_hp_mult
 	var lane_pts: Array[Vector2] = custom_lane if not custom_lane.is_empty() else _active_lanes[lane_idx % _active_lanes.size()]
 	e.setup(enemy_id, lane_pts, wave_scale, _state, _vfx_layer)
 	if custom_pos != Vector2.INF:
@@ -711,16 +715,55 @@ func _on_boss_silence(pos: Vector2, radius: float, duration: float) -> void:
 		if is_instance_valid(t) and t.position.distance_to(pos) <= radius:
 			t.apply_silence(duration)
 
+func _trigger_hitstop(duration_sec: float = 0.055) -> void:
+	if _hitstop_active or not is_inside_tree():
+		return
+	_hitstop_active = true
+	Engine.time_scale = 0.08
+	var tm := get_tree().create_timer(duration_sec, true, false, true)
+	tm.timeout.connect(func():
+		_hitstop_active = false
+		if not _state.is_in_menu:
+			Engine.time_scale = _state.game_speed
+	)
+
 func _on_enemy_died(e: EnemyEntity, gold_reward: int) -> void:
 	_state.enemies_killed += 1
 	_save.total_kills_all_time += 1
-	_state.add_gold(gold_reward)
-	_audio.play("coin", -13.0, 0.14)
+	var st: Dictionary = _state.register_kill_streak()
+	var streak_cnt: int = int(st["streak"])
+	var bonus_pct: int = int(st["bonus_pct"])
+	var is_milestone: bool = bool(st["milestone"])
+	var total_reward := maxi(1, int(round(float(gold_reward) * (1.0 + float(bonus_pct) / 100.0))))
+	_state.add_gold(total_reward)
+
+	# Ascending harmonic coin chime as kill streak climbs!
+	var coin_pitch := clampf(1.0 + float(mini(streak_cnt, 24)) * 0.022, 1.0, 1.52)
+	_audio.play("coin", -11.5, 0.05, coin_pitch)
+
+	var epos: Vector2 = e.position if (e != null and is_instance_valid(e)) else _active_castle_pos
 	if e != null and e.is_boss:
-		_camera.add_trauma(0.68)
-		_camera.add_kick(Vector2(0.0, -1.0), 20.0)
+		_boss_killed_this_wave = true
+		_trigger_hitstop(0.06)
+		_camera.add_trauma(0.75)
+		_camera.add_kick(Vector2(0.0, -1.0), 22.0)
+		_audio.play("card_pick", -3.0, 0.03)
+		VfxBurst.spawn_ring(_vfx_layer, epos, 210.0, Color(1.0, 0.88, 0.24, 0.96), 0.55, 7.5)
+		VfxBurst.spawn_popup(_vfx_layer, epos + Vector2(0, -56), "%s +%dg!" % [Loc.t("BOSS YOK EDİLDİ!", "BOSS SLAIN!"), total_reward], Color(1.0, 0.92, 0.28), 26, true)
+	elif e != null and e.is_golden:
+		_audio.play("upgrade", -5.0, 0.04, 1.18)
+		_camera.add_trauma(0.32)
+		VfxBurst.spawn_popup(_vfx_layer, epos + Vector2(0, -34), "+%dg %s!" % [total_reward, Loc.t("HAZİNE", "JACKPOT")], Color(1.0, 0.94, 0.24), 23, true)
+	else:
+		var pop_txt := ("+%dg" % total_reward) if bonus_pct <= 0 else ("+%dg (+%d%%)" % [total_reward, bonus_pct])
+		VfxBurst.spawn_popup(_vfx_layer, epos + Vector2(0, -18), pop_txt, Color(1.0, 0.92, 0.32) if bonus_pct > 0 else Color(1.0, 0.86, 0.28), 18, false)
+
+	if is_milestone and bonus_pct > 0:
+		_audio.play("upgrade", -6.0, 0.04, 1.0 + float(bonus_pct) * 0.009)
+		VfxBurst.spawn_popup(_vfx_layer, epos + Vector2(0, -70), "★ %dx %s! +%d%% %s" % [streak_cnt, Loc.t("SERİ", "STREAK"), bonus_pct, Loc.t("ALTIN", "GOLD")], Color(1.0, 0.72, 0.18), 22, true)
 
 func _on_enemy_reached_castle(_e: EnemyEntity, lives_dmg: int) -> void:
+	_state.leaked_this_wave = true
 	_state.damage_castle(lives_dmg)
 	_audio.play("base_hit", -3.0, 0.05)
 	_camera.add_trauma(0.72)
@@ -746,6 +789,7 @@ func _process(delta: float) -> void:
 		return
 
 	_state.tick_traps(delta)
+	_state.tick_streak(delta)
 	_update_hover_and_drag_preview()
 
 	# Refresh selected tower live DPS display every 0.35s
@@ -774,10 +818,27 @@ func _process(delta: float) -> void:
 
 func _on_wave_cleared() -> void:
 	_state.wave_active = false
-	var bonus := 30 + _state.current_wave * 8
-	_state.add_gold(bonus)
-	_audio.play("upgrade", -5.0, 0.05)
+	var base_bonus := 24 + _state.current_wave * 4
+	var is_perfect := not _state.leaked_this_wave
+	var perfect_bonus := (16 + _state.current_wave * 3) if is_perfect else 0
+	var interest_bonus := mini(35, int(floor(float(_state.gold) * 0.05)))
+	var total_bonus := base_bonus + perfect_bonus + interest_bonus
+	if is_perfect:
+		_state.perfect_waves += 1
+	_state.add_gold(total_bonus)
+	_audio.play("card_pick" if is_perfect else "upgrade", -4.5, 0.04)
 	_audio.play_music("battle")
+
+	# Celebratory Castle Coin Fountain & Reward Breakdown Popup!
+	var castle_pop_x := minf(_active_castle_pos.x - 190.0, 2120.0)
+	VfxBurst.spawn_gold_fountain(_vfx_layer, _active_castle_pos + Vector2(-46, -42), 12 if is_perfect else 6, is_perfect)
+	if is_perfect:
+		VfxBurst.spawn_ring(_vfx_layer, _active_castle_pos, 165.0, Color(1.0, 0.88, 0.26, 0.92), 0.50, 5.5)
+		VfxBurst.spawn_popup(_vfx_layer, Vector2(castle_pop_x, _active_castle_pos.y - 125.0), "★ %s +%dg!" % [Loc.t("KUSURSUZ DALGA!", "PERFECT WAVE!"), total_bonus], Color(1.0, 0.92, 0.30), 24, true)
+	else:
+		VfxBurst.spawn_popup(_vfx_layer, Vector2(castle_pop_x + 30.0, _active_castle_pos.y - 110.0), "%s +%dg" % [Loc.t("DALGA TEMİZ!", "WAVE CLEAR!"), total_bonus], Color(0.58, 0.98, 0.54), 21, true)
+	if interest_bonus > 0:
+		VfxBurst.spawn_popup(_vfx_layer, Vector2(castle_pop_x + 70.0, _active_castle_pos.y - 80.0), "+%dg %s" % [interest_bonus, Loc.t("Faiz", "Interest")], Color(0.95, 0.84, 0.42), 17, false)
 
 	if _state.current_wave >= _state.level_waves_total:
 		_state.is_game_over = true
@@ -786,13 +847,15 @@ func _on_wave_cleared() -> void:
 
 	var waves := GameData.get_waves_for(_state.current_wave_set)
 	var next_title: String = waves[mini(_state.current_wave, waves.size() - 1)]["title"]
-	_state.wave_changed.emit(_state.current_wave, _state.level_waves_total, "Sıradaki: " + next_title, false)
+	_state.wave_changed.emit(_state.current_wave, _state.level_waves_total, Loc.t("Sıradaki: ", "Next: ") + next_title, false)
 	_early_call_timer = EARLY_CALL_WINDOW
 	_refresh_portal_preview()
 	_auto_wave_timer = 2.6
 
-	var cards := _state.roll_draft_cards()
-	_state.card_draft_requested.emit(cards)
+	# Strategic Draft Card Cadence: Wave 1 + every 2 waves (W1, W3, W5...) OR instant celebration card after any Boss Kill!
+	if _state.current_wave % 2 == 1 or _boss_killed_this_wave:
+		var cards := _state.roll_draft_cards()
+		_state.card_draft_requested.emit(cards)
 
 func _find_pad_near(pos: Vector2, radius: float = 78.0) -> int:
 	var best_idx := -1
@@ -1171,6 +1234,36 @@ func _run_visual_verification_capture() -> void:
 	get_viewport().get_texture().get_image().save_png(out_dir + "/29_v104_en_battle_hud.png")
 	Loc.set_lang("tr")
 	_hud._on_language_toggled()
+
+	# Shot 32: v1.0.6 DOPAMINE REWARDS — Kill Streak Pill + Golden Treasure Enemy + Bouncing Gold Coin Fountain + Combo Callout!
+	_on_level_selected(0, 3)
+	_state.add_gold(2000)
+	_try_build_tower(0, "fire_tower")
+	_try_build_tower(1, "ice_tower")
+	_try_build_tower(2, "lightning_tower")
+	_try_build_tower(4, "acid_tower")
+	_deselect_tower()
+	_state.wave_active = true
+	_road_chevrons.visible = false
+	_portal_banner.hide_preview()
+	for _k in 14:
+		_state.register_kill_streak()
+	_spawn_enemy("orc_raider", 0)
+	var en_list := get_tree().get_nodes_in_group("enemies")
+	if not en_list.is_empty():
+		var ge: EnemyEntity = en_list[en_list.size() - 1]
+		ge.is_golden = true
+		ge._shader_mat.set_shader_parameter("outline_strength", 0.96)
+		ge._shader_mat.set_shader_parameter("outline_px", 2.8)
+		ge._shader_mat.set_shader_parameter("outline_color", Color(1.0, 0.88, 0.22))
+		ge.position = Vector2(980, 560)
+		VfxBurst.spawn_gold_fountain(_vfx_layer, Vector2(1260, 590), 14, true)
+		VfxBurst.spawn_ring(_vfx_layer, Vector2(1260, 590), 125.0, Color(1.0, 0.88, 0.22, 0.95), 0.48, 5.5)
+		VfxBurst.spawn_popup(_vfx_layer, Vector2(1220, 530), "+48g HAZİNE!", Color(1.0, 0.94, 0.24), 24, true)
+		VfxBurst.spawn_popup(_vfx_layer, Vector2(1060, 470), "BUZ KIRILDI! +5g", Color(0.52, 0.96, 1.0), 20, true)
+		VfxBurst.spawn_popup(_vfx_layer, Vector2(minf(_active_castle_pos.x - 190.0, 2120.0), _active_castle_pos.y - 125.0), "★ KUSURSUZ DALGA! +78g!", Color(1.0, 0.92, 0.30), 24, true)
+	for _i in 12: await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out_dir + "/32_v106_dopamine_rewards.png")
 
 	_save.discovered_hybrids = saved_hybrids
 	_save.save_data()
