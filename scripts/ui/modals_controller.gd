@@ -18,6 +18,7 @@ signal quit_game_pressed()
 var _save: SaveManager
 var _audio: AudioManager
 var _camera: CameraFeel
+var _updater: UpdateManager
 
 var _skill_overlay: ColorRect
 var _skill_stars_lbl: Label
@@ -27,6 +28,15 @@ var _bestiary_overlay: ColorRect
 var _ach_overlay: ColorRect
 var _ach_grid: GridContainer
 var _help_overlay: ColorRect
+
+var _update_overlay: ColorRect
+var _upd_ver_lbl: Label
+var _upd_status_lbl: Label
+var _upd_notes_lbl: Label
+var _upd_bar: ProgressBar
+var _upd_btn_install: Button
+var _upd_btn_check: Button
+var _upd_btn_close: Button
 
 var _pause_overlay: ColorRect
 var _pause_title_lbl: Label
@@ -43,10 +53,11 @@ var _toast_desc: Label
 
 static var _icon_cache: Dictionary = {}
 
-func setup(save_mgr: SaveManager, audio: AudioManager, cam: CameraFeel) -> void:
+func setup(save_mgr: SaveManager, audio: AudioManager, cam: CameraFeel, updater: UpdateManager = null) -> void:
 	_save = save_mgr
 	_audio = audio
 	_camera = cam
+	_updater = updater
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -55,11 +66,13 @@ func setup(save_mgr: SaveManager, audio: AudioManager, cam: CameraFeel) -> void:
 	_build_bestiary()
 	_build_achievements()
 	_build_help_modal()
+	_build_update_modal()
 	_build_pause_settings()
 	_build_toast()
 
 	_save.achievement_unlocked.connect(_show_achievement_toast)
 	_save.hybrid_discovered.connect(_show_hybrid_discovered_toast)
+	_connect_updater_signals()
 	_apply_saved_settings()
 
 func _get_icon(path: String) -> Texture2D:
@@ -90,13 +103,16 @@ func _style_btn(btn: Button, bg: Color, hover: Color, border: Color, fs: int = 1
 	btn.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90))
 
 func is_any_open() -> bool:
-	return _skill_overlay.visible or _bestiary_overlay.visible or _ach_overlay.visible or _pause_overlay.visible or _help_overlay.visible
+	return _skill_overlay.visible or _bestiary_overlay.visible or _ach_overlay.visible or _pause_overlay.visible or _help_overlay.visible or _update_overlay.visible
 
 func close_all() -> void:
+	if _updater != null and _updater.is_busy():
+		return
 	_skill_overlay.visible = false
 	_bestiary_overlay.visible = false
 	_ach_overlay.visible = false
 	_help_overlay.visible = false
+	_update_overlay.visible = false
 	_pause_overlay.visible = false
 	if _toast_panel != null:
 		_toast_panel.visible = false
@@ -129,6 +145,25 @@ func open_help(pause_world: bool = true) -> void:
 	_help_overlay.visible = true
 	if pause_world:
 		get_tree().paused = true
+
+func open_update_checker(auto_check: bool = true, pause_world: bool = false) -> void:
+	if _updater != null and _updater.is_busy():
+		_update_overlay.visible = true
+		return
+	close_all()
+	_update_overlay.visible = true
+	if pause_world:
+		get_tree().paused = true
+	if _updater != null:
+		_upd_ver_lbl.text = "Mevcut Sürüm: v%s  •  GitHub: %s" % [_updater.current_version, _updater.repo_slug]
+		if auto_check:
+			_updater.check_for_updates()
+		else:
+			_upd_status_lbl.text = "Güncellemeleri kontrol etmek için 'DENETLE' butonuna bas."
+			_upd_status_lbl.add_theme_color_override("font_color", Color(0.86, 0.90, 0.96))
+			_upd_notes_lbl.text = ""
+			_upd_bar.visible = false
+			_upd_btn_install.visible = false
 
 func toggle_pause_settings(in_battle: bool) -> void:
 	if _pause_overlay.visible:
@@ -473,6 +508,165 @@ func _build_help_modal() -> void:
 		sv.add_child(sb)
 
 # ==============================================================================
+# 3B. AUTO-UPDATER MODAL (GÜNCELLEMELERİ DENETLE)
+# ==============================================================================
+
+func _build_update_modal() -> void:
+	_update_overlay = ColorRect.new()
+	_update_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_update_overlay.color = Color(0.03, 0.04, 0.06, 0.84)
+	_update_overlay.visible = false
+	add_child(_update_overlay)
+
+	var c := CenterContainer.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_update_overlay.add_child(c)
+
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(680, 440)
+	p.add_theme_stylebox_override("panel", _make_style(Color(0.08, 0.10, 0.13, 0.98), Color(0.36, 0.88, 1.0), 3, 18))
+	c.add_child(p)
+
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 14)
+	p.add_child(v)
+
+	var ttl := Label.new()
+	ttl.text = "GÜNCELLEME MERKEZİ"
+	ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ttl.add_theme_font_size_override("font_size", 28)
+	ttl.add_theme_color_override("font_color", Color(0.46, 0.94, 1.0))
+	v.add_child(ttl)
+
+	_upd_ver_lbl = Label.new()
+	_upd_ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_upd_ver_lbl.add_theme_font_size_override("font_size", 14)
+	_upd_ver_lbl.add_theme_color_override("font_color", Color(0.74, 0.82, 0.88))
+	v.add_child(_upd_ver_lbl)
+
+	_upd_status_lbl = Label.new()
+	_upd_status_lbl.text = "GitHub kontrol ediliyor..."
+	_upd_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_upd_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_upd_status_lbl.add_theme_font_size_override("font_size", 19)
+	_upd_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
+	v.add_child(_upd_status_lbl)
+
+	var notes_panel := PanelContainer.new()
+	notes_panel.custom_minimum_size = Vector2(0, 110)
+	notes_panel.add_theme_stylebox_override("panel", _make_style(Color(0.06, 0.07, 0.09, 0.92), Color(0.28, 0.36, 0.46), 1, 10))
+	v.add_child(notes_panel)
+
+	_upd_notes_lbl = Label.new()
+	_upd_notes_lbl.text = ""
+	_upd_notes_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_upd_notes_lbl.add_theme_font_size_override("font_size", 14)
+	_upd_notes_lbl.add_theme_color_override("font_color", Color(0.88, 0.90, 0.86))
+	notes_panel.add_child(_upd_notes_lbl)
+
+	_upd_bar = ProgressBar.new()
+	_upd_bar.min_value = 0.0
+	_upd_bar.max_value = 100.0
+	_upd_bar.value = 0.0
+	_upd_bar.custom_minimum_size = Vector2(0, 28)
+	_upd_bar.visible = false
+	v.add_child(_upd_bar)
+
+	var brow := HBoxContainer.new()
+	brow.alignment = BoxContainer.ALIGNMENT_CENTER
+	brow.add_theme_constant_override("separation", 12)
+	v.add_child(brow)
+
+	_upd_btn_install = Button.new()
+	_upd_btn_install.text = "GÜNCELLE & YENİDEN BAŞLAT"
+	_upd_btn_install.custom_minimum_size = Vector2(260, 48)
+	_upd_btn_install.visible = false
+	_style_btn(_upd_btn_install, Color(0.16, 0.50, 0.22), Color(0.24, 0.66, 0.30), Color(0.58, 0.98, 0.48), 15)
+	_upd_btn_install.pressed.connect(func():
+		if _updater != null:
+			_updater.start_download_and_apply()
+	)
+	brow.add_child(_upd_btn_install)
+
+	_upd_btn_check = Button.new()
+	_upd_btn_check.text = "TEKRAR DENETLE"
+	_upd_btn_check.custom_minimum_size = Vector2(165, 48)
+	_style_btn(_upd_btn_check, Color(0.14, 0.30, 0.44), Color(0.20, 0.42, 0.62), Color(0.46, 0.88, 1.0), 14)
+	_upd_btn_check.pressed.connect(func():
+		if _updater != null:
+			_updater.check_for_updates()
+	)
+	brow.add_child(_upd_btn_check)
+
+	_upd_btn_close = Button.new()
+	_upd_btn_close.text = "KAPAT"
+	_upd_btn_close.custom_minimum_size = Vector2(120, 48)
+	_style_btn(_upd_btn_close, Color(0.48, 0.16, 0.14), Color(0.66, 0.22, 0.18), Color(1.0, 0.52, 0.40), 14)
+	_upd_btn_close.pressed.connect(close_all)
+	brow.add_child(_upd_btn_close)
+
+func _connect_updater_signals() -> void:
+	if _updater == null:
+		return
+	_updater.check_started.connect(func():
+		_upd_status_lbl.text = "GitHub'da yeni sürüm aranıyor..."
+		_upd_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
+		_upd_notes_lbl.text = "Bağlanılıyor: github.com/%s/releases/latest" % _updater.repo_slug
+		_upd_bar.visible = false
+		_upd_btn_install.visible = false
+		_upd_btn_check.disabled = true
+	)
+	_updater.up_to_date.connect(func(ver: String):
+		_upd_status_lbl.text = "Oyun zaten en güncel sürümde! (v%s)" % ver
+		_upd_status_lbl.add_theme_color_override("font_color", Color(0.48, 0.98, 0.52))
+		_upd_notes_lbl.text = "Tüm yeni haritalar, kuleler ve düzeltmeler yüklü. İyi oyunlar!"
+		_upd_bar.visible = false
+		_upd_btn_install.visible = false
+		_upd_btn_check.disabled = false
+		_upd_btn_close.disabled = false
+	)
+	_updater.update_available.connect(func(new_v: String, cur_v: String, size_mb: float, notes: String):
+		_upd_status_lbl.text = "YENİ GÜNCELLEME BULUNDU: v%s  (%.1f MB)" % [new_v, size_mb]
+		_upd_status_lbl.add_theme_color_override("font_color", Color(0.46, 0.96, 1.0))
+		_upd_notes_lbl.text = "Mevcut: v%s  →  Yeni: v%s\n\n%s" % [cur_v, new_v, notes if not notes.is_empty() else "Yeni sürüm indirilmeye hazır!"]
+		_upd_bar.visible = false
+		_upd_btn_install.visible = true
+		_upd_btn_install.disabled = false
+		_upd_btn_check.disabled = false
+		_upd_btn_close.disabled = false
+	)
+	_updater.download_started.connect(func(new_v: String, total_mb: float):
+		_upd_status_lbl.text = "v%s indiriliyor... (%.1f MB) — Lütfen kapatma!" % [new_v, total_mb]
+		_upd_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.30))
+		_upd_bar.value = 0.0
+		_upd_bar.visible = true
+		_upd_btn_install.disabled = true
+		_upd_btn_check.disabled = true
+		_upd_btn_close.disabled = true
+	)
+	_updater.download_progress.connect(func(pct: float, got_mb: float, tot_mb: float):
+		_upd_bar.value = pct
+		_upd_status_lbl.text = "İndiriliyor: %%%d  (%.1f / %.1f MB)" % [int(round(pct)), got_mb, tot_mb]
+	)
+	_updater.update_ready_to_restart.connect(func(exe_path: String, new_v: String):
+		_upd_ver_lbl.text = "Mevcut Sürüm: v%s  •  GitHub: %s" % [new_v, _updater.repo_slug]
+		_upd_status_lbl.text = "v%s başarıyla indirildi! (%s)" % [new_v, exe_path.get_file()]
+		_upd_status_lbl.add_theme_color_override("font_color", Color(0.48, 0.98, 0.52))
+		_upd_btn_install.visible = false
+		_upd_btn_check.disabled = false
+		_upd_btn_close.disabled = false
+	)
+	_updater.error_occurred.connect(func(msg: String):
+		_upd_status_lbl.text = "Hata: " + msg
+		_upd_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.42, 0.36))
+		_upd_bar.visible = false
+		_upd_btn_install.visible = false
+		_upd_btn_check.disabled = false
+		_upd_btn_close.disabled = false
+	)
+
+# ==============================================================================
 # 4. ACHIEVEMENTS PANEL & TOAST (#18 + Hybrid Discovery Toast)
 # ==============================================================================
 
@@ -712,6 +906,16 @@ func _build_pause_settings() -> void:
 		return_to_main_menu_pressed.emit()
 	)
 	_pause_battle_btns.add_child(b_menu)
+
+	var b_upd := Button.new()
+	b_upd.text = "GÜNCELLEMELERİ DENETLE"
+	b_upd.custom_minimum_size = Vector2(362, 42)
+	b_upd.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_style_btn(b_upd, Color(0.12, 0.28, 0.42), Color(0.18, 0.40, 0.60), Color(0.45, 0.88, 1.0), 14)
+	b_upd.pressed.connect(func():
+		open_update_checker(true, _pause_battle_btns.visible)
+	)
+	v.add_child(b_upd)
 
 	var brow2 := HBoxContainer.new()
 	brow2.alignment = BoxContainer.ALIGNMENT_CENTER

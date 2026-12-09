@@ -8,6 +8,7 @@ var _save: SaveManager
 var _state: GameState
 var _audio: AudioManager
 var _camera: CameraFeel
+var _updater: UpdateManager
 var _hud: HudController
 var _weather: WeatherFx
 
@@ -67,11 +68,14 @@ func _ready() -> void:
 	_camera = CameraFeel.new()
 	add_child(_camera)
 
+	_updater = UpdateManager.new()
+	add_child(_updater)
+
 	_build_world()
 
 	_hud = HudController.new()
 	add_child(_hud)
-	_hud.setup(_state, _audio, _save, _camera)
+	_hud.setup(_state, _audio, _save, _camera, _updater)
 	_connect_hud()
 
 	_state.game_ended.connect(_on_game_ended)
@@ -975,6 +979,16 @@ func _run_visual_verification_capture() -> void:
 	_state.wave_active = true
 	for _i in 28: await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(out_dir + "/21_r3_5_frostcitadel.png")
+
+	# Shot 22: Main Menu with "GÜNCELLEMELERİ DENETLE" button!
+	_on_return_to_main_menu()
+	for _i in 6: await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out_dir + "/22_main_menu_updater.png")
+
+	# Shot 23: Update Checker Modal (live preview!)
+	_hud.modals.open_update_checker(false, false)
+	for _i in 6: await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out_dir + "/23_update_modal.png")
 
 	_save.discovered_hybrids = saved_hybrids
 	_save.save_data()

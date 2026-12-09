@@ -23,6 +23,7 @@ var _gs: GameState
 var _audio: AudioManager
 var _save: SaveManager
 var _camera: CameraFeel
+var _updater: UpdateManager
 
 var radial_wheel: RadialWheel
 var modals: ModalsController
@@ -82,11 +83,12 @@ var _wave_banner_lbl: Label
 
 static var _icon_cache: Dictionary = {}
 
-func setup(gs: GameState, audio: AudioManager, save_mgr: SaveManager, cam: CameraFeel) -> void:
+func setup(gs: GameState, audio: AudioManager, save_mgr: SaveManager, cam: CameraFeel, updater: UpdateManager = null) -> void:
 	_gs = gs
 	_audio = audio
 	_save = save_mgr
 	_camera = cam
+	_updater = updater
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
@@ -475,7 +477,7 @@ func _build_ui() -> void:
 	_build_draft_and_end_overlays(root)
 
 	modals = ModalsController.new()
-	modals.setup(_save, _audio, _camera)
+	modals.setup(_save, _audio, _camera, _updater)
 	modals.restart_pressed.connect(func(): restart_game_pressed.emit())
 	modals.return_to_map_pressed.connect(func(): return_to_map_pressed.emit())
 	modals.return_to_main_menu_pressed.connect(func(): return_to_main_menu_pressed.emit())
@@ -493,7 +495,7 @@ func _build_main_menu_overlay(root: Control) -> void:
 	_main_menu_overlay.add_child(center)
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(640, 690)
+	card.custom_minimum_size = Vector2(640, 740)
 	card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.08, 0.09, 0.94), Color(0.98, 0.80, 0.28), 3, 22))
 	center.add_child(card)
 
@@ -591,6 +593,15 @@ func _build_main_menu_overlay(root: Control) -> void:
 	b_rec.pressed.connect(toggle_recipe_book)
 	row2.add_child(b_rec)
 
+	# Check Updates Row
+	var b_upd := Button.new()
+	b_upd.text = "GÜNCELLEMELERİ DENETLE"
+	b_upd.custom_minimum_size = Vector2(400, 46)
+	b_upd.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_style_button(b_upd, Color(0.12, 0.28, 0.42), Color(0.18, 0.40, 0.60), Color(0.46, 0.88, 1.0), 15)
+	b_upd.pressed.connect(func(): modals.open_update_checker(true, false))
+	mv.add_child(b_upd)
+
 	# Help + Settings + Quit Row
 	var row3 := HBoxContainer.new()
 	row3.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -622,7 +633,8 @@ func _build_main_menu_overlay(root: Control) -> void:
 	row3.add_child(b_quit)
 
 	var ver := Label.new()
-	ver.text = "9 Kule • Evrensel Merge • 6 Sinerji • 3 Açık Bölge • 28 Düşman • Godot 4.7"
+	var ver_str := ("v" + _updater.current_version) if _updater != null else "v1.0.1"
+	ver.text = "%s • 15 Benzersiz Harita • Evrensel Merge • 6 Sinerji • 28 Düşman" % ver_str
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ver.add_theme_font_size_override("font_size", 12)
 	ver.add_theme_color_override("font_color", Color(0.62, 0.62, 0.68))
