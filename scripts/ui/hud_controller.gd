@@ -4,6 +4,8 @@ extends CanvasLayer
 signal level_selected(region_idx: int, level_idx: int)
 signal return_to_map_pressed()
 signal return_to_main_menu_pressed()
+signal resume_battle_pressed()
+signal language_changed()
 signal quit_game_pressed()
 signal restart_game_pressed()
 signal start_wave_pressed()
@@ -25,12 +27,13 @@ var _save: SaveManager
 var _camera: CameraFeel
 var _updater: UpdateManager
 
+var _root: Control
 var radial_wheel: RadialWheel
 var modals: ModalsController
 
 # Floating Corner Medieval HUD Clusters
-var _top_bar: PanelContainer       # Top-Left War-Crest Plaque (Map, Lives, Gold, Wave)
-var _top_right_bar: PanelContainer # Top-Right Forged Utility Plaque (Books, Speed, Menu)
+var _top_bar: PanelContainer       # Top-Left War-Crest Plaque
+var _top_right_bar: PanelContainer # Top-Right Forged Utility Plaque
 var _tactical_tray: PanelContainer # Bottom-Left Carved Oak Spells & Wave Call Tray
 var _synergy_bar: HBoxContainer
 var _lbl_lives: Label
@@ -41,7 +44,7 @@ var _btn_wave: Button
 var _btn_auto: Button
 var _btn_speed: Button
 var _btn_mute: Button
-var _trap_buttons: Dictionary = {} # tid -> {btn, badge_lbl, icon_rect}
+var _trap_buttons: Dictionary = {} # tid -> {btn, badge, icon}
 
 # Bottom-Right Carved Oak & Gold 9-Tower Arsenal
 var _bottom_dock: PanelContainer
@@ -65,13 +68,16 @@ var _btn_sell: Button
 var _main_menu_overlay: Control
 var _mm_stats_lbl: Label
 var _mm_skill_btn: Button
+var _btn_mm_resume: Button
 var _campaign_overlay: Control
+var _btn_camp_resume: Button
 var _region_tabs: Array[Button] = []
 var _diff_buttons: Dictionary = {}
 var _btn_skills: Button
 var _region_header_lbl: Label
 var _levels_row: HBoxContainer
 var _selected_region_idx: int = 0
+var _can_resume_battle: bool = false
 
 var _draft_overlay: Control
 var _draft_cards_box: HBoxContainer
@@ -83,6 +89,11 @@ var _end_title: Label
 var _end_stats: Label
 var _wave_banner: PanelContainer
 var _wave_banner_lbl: Label
+
+var _last_wave_idx: int = 0
+var _last_wave_total: int = 10
+var _last_wave_title: String = ""
+var _last_wave_active: bool = false
 
 static var _icon_cache: Dictionary = {}
 
@@ -105,7 +116,7 @@ func setup(gs: GameState, audio: AudioManager, save_mgr: SaveManager, cam: Camer
 	_on_gold_changed(_gs.gold)
 	_on_lives_changed(_gs.lives, _gs.max_lives)
 	_on_wave_changed(0, _gs.level_waves_total, _gs.current_level_name, false)
-	show_main_menu(true)
+	show_main_menu(true, false)
 
 func is_any_modal_open() -> bool:
 	return (_recipe_overlay != null and _recipe_overlay.visible) or (modals != null and modals.is_any_open())
@@ -120,7 +131,7 @@ func toggle_recipe_book() -> void:
 		_refresh_recipe_book()
 	_recipe_overlay.visible = not _recipe_overlay.visible
 	if is_inside_tree():
-		get_tree().paused = _recipe_overlay.visible or (_draft_overlay != null and _draft_overlay.visible)
+		get_tree().paused = _recipe_overlay.visible or (_draft_overlay != null and _draft_overlay.visible) or (_can_resume_battle and (_campaign_overlay.visible or _main_menu_overlay.visible))
 
 func is_point_in_dock(screen_pos: Vector2) -> bool:
 	if _bottom_dock != null and _bottom_dock.visible and _bottom_dock.get_global_rect().has_point(screen_pos):
@@ -142,17 +153,65 @@ func _make_divider() -> ColorRect:
 	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return sep
 
+func _toggle_language_from_hud() -> void:
+	var nxt := "en" if not Loc.is_en() else "tr"
+	Loc.set_lang(nxt)
+	if _save != null:
+		_save.settings["language"] = nxt
+		_save.save_data()
+	_on_language_toggled()
+
+func _on_language_toggled() -> void:
+	var was_main := _main_menu_overlay != null and _main_menu_overlay.visible
+	var was_camp := _campaign_overlay != null and _campaign_overlay.visible
+	var was_battle := _top_bar != null and _top_bar.visible
+	var was_pause := modals != null and modals._pause_overlay != null and modals._pause_overlay.visible
+	var was_pause_battle := modals != null and modals._pause_battle_btns != null and modals._pause_battle_btns.visible
+	var keep_resume := _can_resume_battle
+
+	# Rebuild HUD controls cleanly in the newly selected language!
+	if _root != null:
+		_root.queue_free()
+	_trap_buttons.clear()
+	_tower_buttons.clear()
+	_region_tabs.clear()
+	_diff_buttons.clear()
+	_build_ui()
+
+	_on_gold_changed(_gs.gold)
+	_on_lives_changed(_gs.lives, _gs.max_lives)
+	_on_wave_changed(_last_wave_idx, _last_wave_total, _last_wave_title, _last_wave_active)
+	set_speed_label(_gs.game_speed)
+	if _audio != null:
+		set_mute_label(_audio.muted)
+
+	if was_main:
+		show_main_menu(true, keep_resume)
+	elif was_camp:
+		show_campaign_map(true, keep_resume)
+	elif was_battle:
+		_main_menu_overlay.visible = false
+		_campaign_overlay.visible = false
+		_set_battle_hud_visible(true)
+	if was_pause and modals != null:
+		modals.toggle_pause_settings(was_pause_battle)
+	language_changed.emit()
+
 func _build_ui() -> void:
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = UiTheme.make_root_theme()
-	add_child(root)
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.theme = UiTheme.make_root_theme()
+	add_child(_root)
+	var root := _root
 
 	# Radial Wheel layer (#14) sits cleanly behind HUD plaques
-	radial_wheel = RadialWheel.new()
-	radial_wheel.setup(_gs)
-	root.add_child(radial_wheel)
+	if radial_wheel == null or not is_instance_valid(radial_wheel):
+		radial_wheel = RadialWheel.new()
+		radial_wheel.setup(_gs)
+		add_child(radial_wheel)
+	else:
+		radial_wheel.close_wheel()
 
 	# =========================================================================
 	# 1A. TOP-LEFT FLOATING STONE & GOLD WAR-CREST PLAQUE
@@ -171,7 +230,8 @@ func _build_ui() -> void:
 	_top_bar.add_child(tl_h)
 
 	var btn_reg := Button.new()
-	btn_reg.text = "HARİTA"
+	btn_reg.focus_mode = Control.FOCUS_NONE
+	btn_reg.text = Loc.t("HARİTA", "MAP")
 	btn_reg.custom_minimum_size = Vector2(84, 42)
 	UiTheme.style_button(btn_reg, "bronze", 13)
 	btn_reg.pressed.connect(func(): return_to_map_pressed.emit())
@@ -237,7 +297,7 @@ func _build_ui() -> void:
 	wave_box.add_child(_lbl_wave_title)
 
 	# =========================================================================
-	# 1B. TOP-RIGHT FLOATING STONE & BRONZE UTILITY PLAQUE (Cohesive — ZERO Rainbow!)
+	# 1B. TOP-RIGHT FLOATING STONE & BRONZE UTILITY PLAQUE
 	# =========================================================================
 	_top_right_bar = PanelContainer.new()
 	_top_right_bar.anchor_left = 1.0; _top_right_bar.anchor_right = 1.0
@@ -254,22 +314,25 @@ func _build_ui() -> void:
 	_top_right_bar.add_child(tr_h)
 
 	var btn_rec := Button.new()
-	btn_rec.text = "Tarif [M]"
-	btn_rec.custom_minimum_size = Vector2(92, 42)
+	btn_rec.focus_mode = Control.FOCUS_NONE
+	btn_rec.text = Loc.t("Tarif [M]", "Recipes [M]")
+	btn_rec.custom_minimum_size = Vector2(96, 42)
 	UiTheme.style_button(btn_rec, "bronze", 13)
 	btn_rec.pressed.connect(toggle_recipe_book)
 	tr_h.add_child(btn_rec)
 
 	var btn_best := Button.new()
-	btn_best.text = "Düşman [B]"
-	btn_best.custom_minimum_size = Vector2(102, 42)
+	btn_best.focus_mode = Control.FOCUS_NONE
+	btn_best.text = Loc.t("Düşman [B]", "Bestiary [B]")
+	btn_best.custom_minimum_size = Vector2(104, 42)
 	UiTheme.style_button(btn_best, "bronze", 13)
 	btn_best.pressed.connect(func(): modals.open_bestiary())
 	tr_h.add_child(btn_best)
 
 	var btn_help := Button.new()
-	btn_help.text = "Yardım [H]"
-	btn_help.custom_minimum_size = Vector2(96, 42)
+	btn_help.focus_mode = Control.FOCUS_NONE
+	btn_help.text = Loc.t("Yardım [H]", "Help [H]")
+	btn_help.custom_minimum_size = Vector2(94, 42)
 	UiTheme.style_button(btn_help, "bronze", 13)
 	btn_help.pressed.connect(func(): modals.open_help(true))
 	tr_h.add_child(btn_help)
@@ -277,18 +340,20 @@ func _build_ui() -> void:
 	tr_h.add_child(_make_divider())
 
 	_btn_auto = Button.new()
-	_btn_auto.text = "Oto: K"
-	_btn_auto.custom_minimum_size = Vector2(68, 42)
-	UiTheme.style_button(_btn_auto, "stone", 12)
+	_btn_auto.focus_mode = Control.FOCUS_NONE
+	_btn_auto.text = Loc.t("Oto: A", "Auto: On") if _gs.auto_wave else Loc.t("Oto: K", "Auto: Off")
+	_btn_auto.custom_minimum_size = Vector2(74, 42)
+	UiTheme.style_button(_btn_auto, "gold" if _gs.auto_wave else "stone", 12)
 	_btn_auto.pressed.connect(func():
 		var nxt := not _gs.auto_wave
 		auto_wave_toggled.emit(nxt)
-		_btn_auto.text = "Oto: A" if nxt else "Oto: K"
+		_btn_auto.text = Loc.t("Oto: A", "Auto: On") if nxt else Loc.t("Oto: K", "Auto: Off")
 		UiTheme.style_button(_btn_auto, "gold" if nxt else "stone", 12)
 	)
 	tr_h.add_child(_btn_auto)
 
 	_btn_speed = Button.new()
+	_btn_speed.focus_mode = Control.FOCUS_NONE
 	_btn_speed.text = "1x"
 	_btn_speed.custom_minimum_size = Vector2(52, 42)
 	UiTheme.style_button(_btn_speed, "stone", 13)
@@ -296,14 +361,16 @@ func _build_ui() -> void:
 	tr_h.add_child(_btn_speed)
 
 	_btn_mute = Button.new()
-	_btn_mute.text = "Ses"
+	_btn_mute.focus_mode = Control.FOCUS_NONE
+	_btn_mute.text = Loc.t("Ses", "SFX")
 	_btn_mute.custom_minimum_size = Vector2(58, 42)
 	UiTheme.style_button(_btn_mute, "stone", 12)
 	_btn_mute.pressed.connect(func(): mute_toggled.emit())
 	tr_h.add_child(_btn_mute)
 
 	var btn_esc := Button.new()
-	btn_esc.text = "Menü"
+	btn_esc.focus_mode = Control.FOCUS_NONE
+	btn_esc.text = Loc.t("Menü", "Menu")
 	btn_esc.custom_minimum_size = Vector2(68, 42)
 	UiTheme.style_button(btn_esc, "bronze", 13)
 	btn_esc.pressed.connect(func(): modals.toggle_pause_settings(true))
@@ -354,6 +421,7 @@ func _build_ui() -> void:
 	for tid in ["spikes", "lightning", "barricade"]:
 		var tcfg: Dictionary = GameData.TRAPS[tid]
 		var tb := Button.new()
+		tb.focus_mode = Control.FOCUS_NONE
 		tb.custom_minimum_size = Vector2(68, 84)
 		UiTheme.style_slot_button(tb, false, tcfg["color"])
 
@@ -382,13 +450,14 @@ func _build_ui() -> void:
 
 		var c: Color = tcfg["color"]
 		tb.pressed.connect(func(): trap_selected.emit(tid))
-		tb.mouse_entered.connect(func(): _show_tooltip("[%s] %s" % [tcfg["hotkey"], tcfg["name"]], tcfg["desc"], c))
+		tb.mouse_entered.connect(func(): _show_tooltip("[%s] %s" % [tcfg["hotkey"], Loc.tr_str(tcfg["name"])], Loc.tr_str(tcfg["desc"]), c))
 		tb.mouse_exited.connect(_hide_tooltip)
 		tac_h.add_child(tb)
 		_trap_buttons[tid] = {"btn": tb, "badge": b_lbl, "icon": ic}
 
 	_btn_wave = Button.new()
-	_btn_wave.text = "DALGA 1\nBAŞLAT"
+	_btn_wave.focus_mode = Control.FOCUS_NONE
+	_btn_wave.text = Loc.t("DALGA 1\nBAŞLAT", "START\nWAVE 1")
 	_btn_wave.custom_minimum_size = Vector2(146, 84)
 	_btn_wave.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiTheme.style_button(_btn_wave, "crimson", 15)
@@ -417,6 +486,7 @@ func _build_ui() -> void:
 		var col: Color = tcfg["color"]
 
 		var btn := Button.new()
+		btn.focus_mode = Control.FOCUS_NONE
 		btn.custom_minimum_size = Vector2(154, 86)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UiTheme.style_slot_button(btn, false, col)
@@ -444,7 +514,8 @@ func _build_ui() -> void:
 		inner.add_child(txt_v)
 
 		var l_name := Label.new()
-		l_name.text = tcfg["name"].replace(" Kulesi", "")
+		var disp_nm := Loc.tr_str(tcfg["name"]).replace(" Kulesi", "").replace(" Tower", "")
+		l_name.text = disp_nm
 		l_name.clip_text = true
 		UiTheme.style_label(l_name, 13, UiTheme.COL_PARCHMENT, true, 2)
 		l_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -480,9 +551,14 @@ func _build_ui() -> void:
 		btn.mouse_entered.connect(func():
 			var tw := create_tween()
 			tw.tween_property(btn, "scale", Vector2(1.06, 1.06), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			var air_txt := "Kara + Hava" if bool(tcfg["targets_air"]) else ("Destek Aurası" if tid == "rune_tower" else "Sadece Kara")
-			var body := "%s\nMaliyet: %dg  |  Hedef: %s  |  Menzil: %d" % [tcfg["desc"], int(tcfg["cost"]), air_txt, int(tcfg["range"][0])]
-			_show_tooltip("[%d] %s" % [i + 1, tcfg["name"]], body, col)
+			var air_txt := Loc.t("Kara + Hava", "Ground + Air") if bool(tcfg["targets_air"]) else (Loc.t("Destek Aurası", "Support Aura") if tid == "rune_tower" else Loc.t("Sadece Kara", "Ground Only"))
+			var body := "%s\n%s: %dg  |  %s: %s  |  %s: %d" % [
+				Loc.tr_str(tcfg["desc"]),
+				Loc.t("Maliyet", "Cost"), int(tcfg["cost"]),
+				Loc.t("Hedef", "Target"), air_txt,
+				Loc.t("Menzil", "Range"), int(tcfg["range"][0])
+			]
+			_show_tooltip("[%d] %s" % [i + 1, Loc.tr_str(tcfg["name"])], body, col)
 		)
 		btn.mouse_exited.connect(func():
 			var tw := create_tween()
@@ -567,6 +643,7 @@ func _build_ui() -> void:
 	insp_v.add_child(btn_row)
 
 	_btn_upgrade = Button.new()
+	_btn_upgrade.focus_mode = Control.FOCUS_NONE
 	_btn_upgrade.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_upgrade.custom_minimum_size = Vector2(0, 44)
 	UiTheme.style_button(_btn_upgrade, "emerald", 13)
@@ -574,19 +651,22 @@ func _build_ui() -> void:
 	btn_row.add_child(_btn_upgrade)
 
 	_btn_merge = Button.new()
-	_btn_merge.text = "Birleştir"
+	_btn_merge.focus_mode = Control.FOCUS_NONE
+	_btn_merge.text = Loc.t("Birleştir", "Merge")
 	_btn_merge.custom_minimum_size = Vector2(96, 44)
 	UiTheme.style_button(_btn_merge, "sapphire", 13)
 	_btn_merge.pressed.connect(func(): tower_merge_mode_pressed.emit())
 	btn_row.add_child(_btn_merge)
 
 	_btn_target = Button.new()
+	_btn_target.focus_mode = Control.FOCUS_NONE
 	_btn_target.custom_minimum_size = Vector2(104, 44)
 	UiTheme.style_button(_btn_target, "bronze", 12)
 	_btn_target.pressed.connect(func(): tower_target_cycled.emit())
 	btn_row.add_child(_btn_target)
 
 	_btn_sell = Button.new()
+	_btn_sell.focus_mode = Control.FOCUS_NONE
 	_btn_sell.custom_minimum_size = Vector2(86, 44)
 	UiTheme.style_button(_btn_sell, "crimson", 13)
 	_btn_sell.pressed.connect(func(): tower_sell_pressed.emit())
@@ -600,13 +680,18 @@ func _build_ui() -> void:
 	_build_recipe_book(root)
 	_build_draft_and_end_overlays(root)
 
-	modals = ModalsController.new()
-	modals.setup(_save, _audio, _camera, _updater)
-	modals.restart_pressed.connect(func(): restart_game_pressed.emit())
-	modals.return_to_map_pressed.connect(func(): return_to_map_pressed.emit())
-	modals.return_to_main_menu_pressed.connect(func(): return_to_main_menu_pressed.emit())
-	modals.quit_game_pressed.connect(func(): quit_game_pressed.emit())
-	root.add_child(modals)
+	if modals == null or not is_instance_valid(modals):
+		modals = ModalsController.new()
+		modals.setup(_save, _audio, _camera, _updater)
+		modals.restart_pressed.connect(func(): restart_game_pressed.emit())
+		modals.return_to_map_pressed.connect(func(): return_to_map_pressed.emit())
+		modals.return_to_main_menu_pressed.connect(func(): return_to_main_menu_pressed.emit())
+		modals.quit_game_pressed.connect(func(): quit_game_pressed.emit())
+		modals.language_toggled.connect(_on_language_toggled)
+		add_child(modals)
+	else:
+		modals.rebuild_for_language()
+		move_child(modals, get_child_count() - 1)
 
 func _build_main_menu_overlay(root: Control) -> void:
 	_main_menu_overlay = ColorRect.new()
@@ -619,13 +704,13 @@ func _build_main_menu_overlay(root: Control) -> void:
 	_main_menu_overlay.add_child(center)
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(660, 760)
-	card.add_theme_stylebox_override("panel", UiTheme.panel_wood(false, Color.WHITE, 36, 28))
+	card.custom_minimum_size = Vector2(660, 790)
+	card.add_theme_stylebox_override("panel", UiTheme.panel_wood(false, Color.WHITE, 36, 30))
 	center.add_child(card)
 
 	var mv := VBoxContainer.new()
 	mv.alignment = BoxContainer.ALIGNMENT_CENTER
-	mv.add_theme_constant_override("separation", 12)
+	mv.add_theme_constant_override("separation", 10)
 	card.add_child(mv)
 
 	# Heraldic Castle + Hybrid Towers Crest
@@ -640,16 +725,16 @@ func _build_main_menu_overlay(root: Control) -> void:
 	]:
 		var ic := TextureRect.new()
 		ic.texture = _get_icon(path)
-		ic.custom_minimum_size = Vector2(116 if path.contains("castle") else 78, 92 if path.contains("castle") else 84)
+		ic.custom_minimum_size = Vector2(110 if path.contains("castle") else 74, 88 if path.contains("castle") else 78)
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		crest_row.add_child(ic)
 
 	# Royal Parchment Title Ribbon
 	var title_scroll := PanelContainer.new()
-	title_scroll.custom_minimum_size = Vector2(540, 144)
+	title_scroll.custom_minimum_size = Vector2(540, 140)
 	title_scroll.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	title_scroll.add_theme_stylebox_override("panel", UiTheme.panel_parchment(60, 28))
+	title_scroll.add_theme_stylebox_override("panel", UiTheme.panel_parchment(60, 26))
 	mv.add_child(title_scroll)
 
 	var title_v := VBoxContainer.new()
@@ -664,7 +749,7 @@ func _build_main_menu_overlay(root: Control) -> void:
 	title_v.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "K A L E   S A V U N M A S I"
+	sub.text = Loc.t("K A L E   S A V U N M A S I", "C A S T L E   D E F E N S E")
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.style_parchment_label(sub, 13)
 	title_v.add_child(sub)
@@ -674,34 +759,43 @@ func _build_main_menu_overlay(root: Control) -> void:
 	UiTheme.style_label(_mm_stats_lbl, 14, UiTheme.COL_GOLD, false, 2)
 	mv.add_child(_mm_stats_lbl)
 
+	# Resume Active Battle Button (visible ONLY when a battle is paused in background!)
+	_btn_mm_resume = Button.new()
+	_btn_mm_resume.text = Loc.t("← DEVAM EDEN OYUNA DÖN", "← RESUME ACTIVE BATTLE")
+	_btn_mm_resume.custom_minimum_size = Vector2(430, 52)
+	_btn_mm_resume.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_btn_mm_resume.visible = false
+	UiTheme.style_button(_btn_mm_resume, "emerald", 17)
+	_btn_mm_resume.pressed.connect(func(): resume_battle_pressed.emit())
+	mv.add_child(_btn_mm_resume)
+
 	# Primary Crimson Wax-Sealed War CTA
 	var b_play := Button.new()
-	b_play.text = "OYNA  —  BÖLGE SEÇ"
-	b_play.custom_minimum_size = Vector2(430, 66)
+	b_play.text = Loc.t("OYNA  —  BÖLGE SEÇ", "PLAY  —  SELECT REGION")
+	b_play.custom_minimum_size = Vector2(430, 62)
 	b_play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	UiTheme.style_button(b_play, "crimson", 21, true)
+	UiTheme.style_button(b_play, "crimson", 20, true)
 	b_play.pressed.connect(func():
 		_audio.play("build", -5.0, 0.05)
-		show_campaign_map(true)
+		show_campaign_map(true, _can_resume_battle)
 	)
 	mv.add_child(b_play)
 
-	# Unified Forged Bronze Navigation Grid (ZERO clashing rainbow!)
 	var row1 := HBoxContainer.new()
 	row1.alignment = BoxContainer.ALIGNMENT_CENTER
 	row1.add_theme_constant_override("separation", 12)
 	mv.add_child(row1)
 
 	_mm_skill_btn = Button.new()
-	_mm_skill_btn.text = "Yetenek Ağacı (0 ★)"
-	_mm_skill_btn.custom_minimum_size = Vector2(209, 48)
+	_mm_skill_btn.text = Loc.t("Yetenek Ağacı (0 ★)", "Skill Tree (0 ★)")
+	_mm_skill_btn.custom_minimum_size = Vector2(209, 46)
 	UiTheme.style_button(_mm_skill_btn, "gold", 14)
 	_mm_skill_btn.pressed.connect(func(): modals.open_skill_tree())
 	row1.add_child(_mm_skill_btn)
 
 	var b_best := Button.new()
-	b_best.text = "Düşman Ansiklopedisi"
-	b_best.custom_minimum_size = Vector2(209, 48)
+	b_best.text = Loc.t("Düşman Ansiklopedisi", "Enemy Bestiary")
+	b_best.custom_minimum_size = Vector2(209, 46)
 	UiTheme.style_button(b_best, "bronze", 14)
 	b_best.pressed.connect(func(): modals.open_bestiary())
 	row1.add_child(b_best)
@@ -712,26 +806,38 @@ func _build_main_menu_overlay(root: Control) -> void:
 	mv.add_child(row2)
 
 	var b_ach := Button.new()
-	b_ach.text = "Başarımlar"
-	b_ach.custom_minimum_size = Vector2(209, 48)
+	b_ach.text = Loc.t("Başarımlar", "Achievements")
+	b_ach.custom_minimum_size = Vector2(209, 46)
 	UiTheme.style_button(b_ach, "bronze", 14)
 	b_ach.pressed.connect(func(): modals.open_achievements())
 	row2.add_child(b_ach)
 
 	var b_rec := Button.new()
-	b_rec.text = "Hibrit Tarifleri"
-	b_rec.custom_minimum_size = Vector2(209, 48)
+	b_rec.text = Loc.t("Hibrit Tarifleri", "Hybrid Recipes")
+	b_rec.custom_minimum_size = Vector2(209, 46)
 	UiTheme.style_button(b_rec, "bronze", 14)
 	b_rec.pressed.connect(toggle_recipe_book)
 	row2.add_child(b_rec)
 
+	# Language Switch + Updates Row
+	var row_util := HBoxContainer.new()
+	row_util.alignment = BoxContainer.ALIGNMENT_CENTER
+	row_util.add_theme_constant_override("separation", 12)
+	mv.add_child(row_util)
+
+	var b_lang := Button.new()
+	b_lang.text = Loc.t("Dil: Türkçe (EN)", "Language: English (TR)")
+	b_lang.custom_minimum_size = Vector2(209, 44)
+	UiTheme.style_button(b_lang, "gold", 13)
+	b_lang.pressed.connect(_toggle_language_from_hud)
+	row_util.add_child(b_lang)
+
 	var b_upd := Button.new()
-	b_upd.text = "Güncellemeleri Denetle"
-	b_upd.custom_minimum_size = Vector2(430, 46)
-	b_upd.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	UiTheme.style_button(b_upd, "sapphire", 15)
+	b_upd.text = Loc.t("Güncellemeleri Denetle", "Check Updates")
+	b_upd.custom_minimum_size = Vector2(209, 44)
+	UiTheme.style_button(b_upd, "sapphire", 13)
 	b_upd.pressed.connect(func(): modals.open_update_checker(true, false))
-	mv.add_child(b_upd)
+	row_util.add_child(b_upd)
 
 	var row3 := HBoxContainer.new()
 	row3.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -739,22 +845,22 @@ func _build_main_menu_overlay(root: Control) -> void:
 	mv.add_child(row3)
 
 	var b_help := Button.new()
-	b_help.text = "Yardım [H]"
-	b_help.custom_minimum_size = Vector2(136, 46)
+	b_help.text = Loc.t("Yardım [H]", "Help [H]")
+	b_help.custom_minimum_size = Vector2(136, 44)
 	UiTheme.style_button(b_help, "stone", 14)
 	b_help.pressed.connect(func(): modals.open_help(false))
 	row3.add_child(b_help)
 
 	var b_set := Button.new()
-	b_set.text = "Ayarlar"
-	b_set.custom_minimum_size = Vector2(136, 46)
+	b_set.text = Loc.t("Ayarlar", "Settings")
+	b_set.custom_minimum_size = Vector2(136, 44)
 	UiTheme.style_button(b_set, "stone", 14)
 	b_set.pressed.connect(func(): modals.toggle_pause_settings(false))
 	row3.add_child(b_set)
 
 	var b_quit := Button.new()
-	b_quit.text = "Çıkış"
-	b_quit.custom_minimum_size = Vector2(136, 46)
+	b_quit.text = Loc.t("Çıkış", "Quit")
+	b_quit.custom_minimum_size = Vector2(136, 44)
 	UiTheme.style_button(b_quit, "crimson", 14)
 	b_quit.pressed.connect(func():
 		_save.save_data()
@@ -763,8 +869,8 @@ func _build_main_menu_overlay(root: Control) -> void:
 	row3.add_child(b_quit)
 
 	var ver := Label.new()
-	var ver_str := ("v" + _updater.current_version) if _updater != null else "v1.0.3"
-	ver.text = "%s • 15 Benzersiz Harita • Evrensel Merge • 6 Sinerji • 28 Düşman" % ver_str
+	var ver_str := ("v" + _updater.current_version) if _updater != null else "v1.0.4"
+	ver.text = "%s • %s" % [ver_str, Loc.t("15 Benzersiz Harita • Evrensel Merge • 6 Sinerji • 28 Düşman", "15 Unique Maps • Universal Merge • 6 Synergies • 28 Enemies")]
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.style_label(ver, 12, UiTheme.COL_PARCHMENT_DIM, false, 2)
 	mv.add_child(ver)
@@ -781,60 +887,68 @@ func _build_campaign_overlay(root: Control) -> void:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(1520, 800)
-	card.add_theme_stylebox_override("panel", UiTheme.panel_wood(false, Color.WHITE, 32, 26))
+	card.add_theme_stylebox_override("panel", UiTheme.panel_wood(false, Color.WHITE, 34, 34))
 	center.add_child(card)
 
 	var cv := VBoxContainer.new()
-	cv.add_theme_constant_override("separation", 14)
+	cv.add_theme_constant_override("separation", 12)
 	card.add_child(cv)
 
 	var hdr := HBoxContainer.new()
 	hdr.add_theme_constant_override("separation", 8)
 	cv.add_child(hdr)
 
+	_btn_camp_resume = Button.new()
+	_btn_camp_resume.text = Loc.t("← Oyuna Dön", "← Return to Battle")
+	_btn_camp_resume.custom_minimum_size = Vector2(166, 46)
+	_btn_camp_resume.visible = false
+	UiTheme.style_button(_btn_camp_resume, "emerald", 14)
+	_btn_camp_resume.pressed.connect(func(): resume_battle_pressed.emit())
+	hdr.add_child(_btn_camp_resume)
+
 	var btn_back := Button.new()
-	btn_back.text = "← Ana Menü"
+	btn_back.text = Loc.t("← Ana Menü", "← Main Menu")
 	btn_back.custom_minimum_size = Vector2(134, 46)
 	UiTheme.style_button(btn_back, "stone", 14)
-	btn_back.pressed.connect(func(): show_main_menu(true))
+	btn_back.pressed.connect(func(): show_main_menu(true, _can_resume_battle))
 	hdr.add_child(btn_back)
 
 	var title := Label.new()
-	title.text = "BÖLGE & SEVİYE SEÇİMİ"
+	title.text = Loc.t("BÖLGE & SEVİYE SEÇİMİ", "REGION & LEVEL SELECT")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiTheme.style_label(title, 28, UiTheme.COL_GOLD, true, 4)
+	UiTheme.style_label(title, 26, UiTheme.COL_GOLD, true, 4)
 	hdr.add_child(title)
 
 	_btn_skills = Button.new()
-	_btn_skills.custom_minimum_size = Vector2(184, 46)
+	_btn_skills.custom_minimum_size = Vector2(180, 46)
 	UiTheme.style_button(_btn_skills, "gold", 14)
 	_btn_skills.pressed.connect(func(): modals.open_skill_tree())
 	hdr.add_child(_btn_skills)
 
 	var btn_ach := Button.new()
-	btn_ach.text = "Başarımlar"
+	btn_ach.text = Loc.t("Başarımlar", "Achievements")
 	btn_ach.custom_minimum_size = Vector2(124, 46)
 	UiTheme.style_button(btn_ach, "bronze", 14)
 	btn_ach.pressed.connect(func(): modals.open_achievements())
 	hdr.add_child(btn_ach)
 
 	var btn_best := Button.new()
-	btn_best.text = "Ansiklopedi"
-	btn_best.custom_minimum_size = Vector2(124, 46)
+	btn_best.text = Loc.t("Ansiklopedi", "Bestiary")
+	btn_best.custom_minimum_size = Vector2(118, 46)
 	UiTheme.style_button(btn_best, "bronze", 14)
 	btn_best.pressed.connect(func(): modals.open_bestiary())
 	hdr.add_child(btn_best)
 
 	var btn_help := Button.new()
-	btn_help.text = "Yardım"
-	btn_help.custom_minimum_size = Vector2(96, 46)
+	btn_help.text = Loc.t("Yardım", "Help")
+	btn_help.custom_minimum_size = Vector2(88, 46)
 	UiTheme.style_button(btn_help, "stone", 14)
 	btn_help.pressed.connect(func(): modals.open_help(false))
 	hdr.add_child(btn_help)
 
 	var btn_set := Button.new()
-	btn_set.text = "Ayarlar"
-	btn_set.custom_minimum_size = Vector2(102, 46)
+	btn_set.text = Loc.t("Ayarlar", "Settings")
+	btn_set.custom_minimum_size = Vector2(96, 46)
 	UiTheme.style_button(btn_set, "stone", 14)
 	btn_set.pressed.connect(func(): modals.toggle_pause_settings(false))
 	hdr.add_child(btn_set)
@@ -846,7 +960,7 @@ func _build_campaign_overlay(root: Control) -> void:
 	cv.add_child(diff_h)
 
 	var dlbl := Label.new()
-	dlbl.text = "Zorluk Modu:"
+	dlbl.text = Loc.t("Zorluk Modu:", "Difficulty:")
 	UiTheme.style_label(dlbl, 15, UiTheme.COL_PARCHMENT_DIM, true, 2)
 	diff_h.add_child(dlbl)
 
@@ -854,8 +968,8 @@ func _build_campaign_overlay(root: Control) -> void:
 		var dcfg: Dictionary = GameData.DIFFICULTIES[did]
 		var db := Button.new()
 		var extra := (" (+%d★)" % int(dcfg["bonus_stars"])) if int(dcfg["bonus_stars"]) > 0 else ""
-		db.text = "%s (%d Can)%s" % [dcfg["label"], int(dcfg["lives"]), extra]
-		db.custom_minimum_size = Vector2(198, 40)
+		db.text = "%s (%d %s)%s" % [Loc.tr_str(dcfg["label"]), int(dcfg["lives"]), Loc.t("Can", "HP"), extra]
+		db.custom_minimum_size = Vector2(204, 40)
 		db.pressed.connect(func(): _select_difficulty(did))
 		diff_h.add_child(db)
 		_diff_buttons[did] = db
@@ -871,8 +985,8 @@ func _build_campaign_overlay(root: Control) -> void:
 		var rbtn := Button.new()
 		rbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rbtn.custom_minimum_size = Vector2(0, 68)
-		var tag := "5 Seviye Açık" if bool(reg["unlocked"]) else "Coming Soon"
-		rbtn.text = "Bölge %d: %s\n%s" % [int(reg["index"]), reg["name"], tag]
+		var tag := Loc.t("5 Seviye Açık", "5 Levels Open") if bool(reg["unlocked"]) else "Coming Soon"
+		rbtn.text = "%s %d: %s\n%s" % [Loc.t("Bölge", "Region"), int(reg["index"]), Loc.tr_str(reg["name"]), tag]
 		rbtn.pressed.connect(func(): _select_region_tab(r_idx))
 		tabs_h.add_child(rbtn)
 		_region_tabs.append(rbtn)
@@ -888,13 +1002,16 @@ func _build_campaign_overlay(root: Control) -> void:
 	cv.add_child(_levels_row)
 
 	var foot := Label.new()
-	foot.text = "Boş Pede Tıkla: Hızlı Çark  •  Kuleyi Sürükle: Taşı / Değiştir / Birleştir  •  [M] Tarifler  •  [B] Düşmanlar  •  [ESC] Ayarlar"
+	foot.text = Loc.t(
+		"Boş Pede Tıkla: Hızlı Çark  •  Kuleyi Sürükle: Taşı / Değiştir / Birleştir  •  [M] Tarifler  •  [B] Düşmanlar  •  [ESC] Geri/Ayarlar",
+		"Click Empty Pad: Radial Wheel  •  Drag Tower: Move / Swap / Merge  •  [M] Recipes  •  [B] Bestiary  •  [ESC] Back/Settings"
+	)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.style_label(foot, 13, UiTheme.COL_PARCHMENT_DIM, false, 2)
 	cv.add_child(foot)
 
-	_select_difficulty("normal")
-	_select_region_tab(0)
+	_select_difficulty(_gs.difficulty_id)
+	_select_region_tab(_selected_region_idx)
 
 func _select_difficulty(did: String) -> void:
 	_gs.difficulty_id = did
@@ -912,12 +1029,14 @@ func _refresh_campaign_header() -> void:
 	var avail := _save.get_available_stars()
 	var tot := _save.get_total_earned_stars()
 	if _btn_skills != null:
-		_btn_skills.text = "Yetenek Ağacı (%d ★)" % avail
+		_btn_skills.text = "%s (%d ★)" % [Loc.t("Yetenek Ağacı", "Skill Tree"), avail]
 	if _mm_skill_btn != null:
-		_mm_skill_btn.text = "Yetenek Ağacı (%d ★)" % avail
+		_mm_skill_btn.text = "%s (%d ★)" % [Loc.t("Yetenek Ağacı", "Skill Tree"), avail]
 	if _mm_stats_lbl != null:
-		_mm_stats_lbl.text = "★ Toplam Yıldız: %d  •  Başarım: %d / %d  •  Yenilen Düşman: %d" % [
-			tot, _save.unlocked_achievements.size(), SaveManager.ACHIEVEMENTS.size(), _save.total_kills_all_time
+		_mm_stats_lbl.text = "★ %s: %d  •  %s: %d / %d  •  %s: %d" % [
+			Loc.t("Toplam Yıldız", "Total Stars"), tot,
+			Loc.t("Başarım", "Achievements"), _save.unlocked_achievements.size(), SaveManager.ACHIEVEMENTS.size(),
+			Loc.t("Yenilen Düşman", "Enemies Slain"), _save.total_kills_all_time
 		]
 
 func _select_region_tab(r_idx: int) -> void:
@@ -934,10 +1053,10 @@ func _select_region_tab(r_idx: int) -> void:
 	var active_reg: Dictionary = GameData.REGIONS[r_idx]
 	var rcol: Color = active_reg["color"]
 	if bool(active_reg["unlocked"]):
-		_region_header_lbl.text = "BÖLGE %d: %s  —  %s" % [int(active_reg["index"]), active_reg["name"], active_reg["subtitle"]]
+		_region_header_lbl.text = "%s %d: %s  —  %s" % [Loc.t("BÖLGE", "REGION"), int(active_reg["index"]), Loc.tr_str(active_reg["name"]), Loc.tr_str(active_reg["subtitle"])]
 		UiTheme.style_label(_region_header_lbl, 20, UiTheme.COL_GOLD, true, 3)
 	else:
-		_region_header_lbl.text = "BÖLGE %d: %s  —  COMING SOON" % [int(active_reg["index"]), active_reg["name"]]
+		_region_header_lbl.text = "%s %d: %s  —  COMING SOON" % [Loc.t("BÖLGE", "REGION"), int(active_reg["index"]), Loc.tr_str(active_reg["name"])]
 		UiTheme.style_label(_region_header_lbl, 20, UiTheme.COL_PARCHMENT_DIM, true, 3)
 
 	for c in _levels_row.get_children():
@@ -959,13 +1078,13 @@ func _select_region_tab(r_idx: int) -> void:
 		lcard.add_child(lv)
 
 		var l_num := Label.new()
-		l_num.text = "SEVİYE %s" % lcfg["id"]
+		l_num.text = "%s %s" % [Loc.t("SEVİYE", "LEVEL"), lcfg["id"]]
 		l_num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		UiTheme.style_label(l_num, 14, rcol.lightened(0.28) if is_open else UiTheme.COL_PARCHMENT_DIM, true, 2)
 		lv.add_child(l_num)
 
 		var l_title := Label.new()
-		l_title.text = lcfg["name"] if is_open else "COMING SOON"
+		l_title.text = Loc.tr_str(lcfg["name"]) if is_open else "COMING SOON"
 		l_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		UiTheme.style_label(l_title, 19, UiTheme.COL_PARCHMENT if is_open else UiTheme.COL_PARCHMENT_DIM, true, 3)
@@ -980,8 +1099,11 @@ func _select_region_tab(r_idx: int) -> void:
 			lv.add_child(star_lbl)
 
 			var info := Label.new()
-			info.text = "%d Dalga  •  %dg Altın\nZorluk: x%.2f\n\n%s" % [
-				int(lcfg["waves_count"]), int(lcfg["start_gold"]), float(lcfg["hp_mult"]), lcfg["desc"]
+			info.text = "%d %s  •  %dg %s\n%s: x%.2f\n\n%s" % [
+				int(lcfg["waves_count"]), Loc.t("Dalga", "Waves"),
+				int(lcfg["start_gold"]), Loc.t("Altın", "Gold"),
+				Loc.t("Zorluk", "Scale"), float(lcfg["hp_mult"]),
+				lcfg["desc"] if not Loc.is_en() else ""
 			]
 			info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -990,7 +1112,7 @@ func _select_region_tab(r_idx: int) -> void:
 			lv.add_child(info)
 
 			var play_b := Button.new()
-			play_b.text = "OYNA"
+			play_b.text = Loc.t("OYNA", "PLAY")
 			play_b.custom_minimum_size = Vector2(158, 46)
 			play_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			UiTheme.style_button(play_b, "crimson", 16)
@@ -998,7 +1120,7 @@ func _select_region_tab(r_idx: int) -> void:
 			lv.add_child(play_b)
 		else:
 			var lock_desc := Label.new()
-			lock_desc.text = "\nYeni harita, yeni düşmanlar\nve bölge bossları yakında\nekleniyor!"
+			lock_desc.text = Loc.t("\nYeni harita, yeni düşmanlar\nve bölge bossları yakında\nekleniyor!", "\nNew maps, new enemies\nand region bosses\ncoming soon!")
 			lock_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			lock_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			lock_desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1006,7 +1128,7 @@ func _select_region_tab(r_idx: int) -> void:
 			lv.add_child(lock_desc)
 
 			var soon_b := Button.new()
-			soon_b.text = "YAKINDA"
+			soon_b.text = Loc.t("YAKINDA", "SOON")
 			soon_b.disabled = true
 			soon_b.custom_minimum_size = Vector2(150, 42)
 			soon_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1026,7 +1148,7 @@ func _build_recipe_book(root: Control) -> void:
 
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(1240, 780)
-	panel.add_theme_stylebox_override("panel", UiTheme.panel_wood(false, Color.WHITE, 30, 24))
+	panel.add_theme_stylebox_override("panel", UiTheme.panel_wood(false, Color.WHITE, 34, 30))
 	center.add_child(panel)
 
 	var pv := VBoxContainer.new()
@@ -1045,7 +1167,7 @@ func _build_recipe_book(root: Control) -> void:
 	hdr_row.add_child(grimoire_ic)
 
 	var title := Label.new()
-	title.text = "BİRLEŞTİRME & HİBRİT KİTABI"
+	title.text = Loc.t("BİRLEŞTİRME & HİBRİT KİTABI", "MERGE & HYBRID RECIPE BOOK")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiTheme.style_label(title, 26, UiTheme.COL_GOLD, true, 4)
 	hdr_row.add_child(title)
@@ -1055,14 +1177,17 @@ func _build_recipe_book(root: Control) -> void:
 	hdr_row.add_child(_recipe_progress_lbl)
 
 	var close_btn := Button.new()
-	close_btn.text = "Kapat [M]"
+	close_btn.text = Loc.t("Kapat [M]", "Close [M]")
 	close_btn.custom_minimum_size = Vector2(120, 44)
 	UiTheme.style_button(close_btn, "crimson", 14)
 	close_btn.pressed.connect(toggle_recipe_book)
 	hdr_row.add_child(close_btn)
 
 	var rule_lbl := Label.new()
-	rule_lbl.text = "Herhangi iki kuleyi birbirine sürükle: Aynı kule → Üst Seviye (Sv.4 Efsanevi!)  •  8 Özel Hibrit savaşta keşfedildikçe açılır  •  Diğer tüm ikililer Elemental Füzyon oluşturur!  (Shift+Sürükle = Yer Değiştir)"
+	rule_lbl.text = Loc.t(
+		"Herhangi iki kuleyi birbirine sürükle: Aynı kule → Üst Seviye (Sv.4 Efsanevi!)  •  8 Özel Hibrit savaşta keşfedildikçe açılır  •  Diğer tüm ikililer Elemental Füzyon oluşturur!  (Shift+Sürükle = Yer Değiştir)",
+		"Drag any two towers together: Same Tower → Tier Up (Lv.4 Legendary!)  •  8 Signature Hybrids unlock as you discover them  •  All other pairs create Elemental Fusions!  (Shift+Drag = Swap)"
+	)
 	rule_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiTheme.style_label(rule_lbl, 13, UiTheme.COL_PARCHMENT_DIM, false, 2)
 	pv.add_child(rule_lbl)
@@ -1085,7 +1210,7 @@ func _refresh_recipe_book() -> void:
 		if _save != null and _save.is_hybrid_discovered(hid):
 			disc_count += 1
 	if _recipe_progress_lbl != null:
-		_recipe_progress_lbl.text = "Keşfedilen: %d / %d   " % [disc_count, GameData.HYBRID_ORDER.size()]
+		_recipe_progress_lbl.text = "%s: %d / %d   " % [Loc.t("Keşfedilen", "Discovered"), disc_count, GameData.HYBRID_ORDER.size()]
 
 	for hid in GameData.HYBRID_ORDER:
 		var unlocked: bool = (_save != null and _save.is_hybrid_discovered(hid))
@@ -1097,7 +1222,7 @@ func _refresh_recipe_book() -> void:
 
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.custom_minimum_size = Vector2(560, 126)
+		card.custom_minimum_size = Vector2(560, 124)
 		card.add_theme_stylebox_override("panel", UiTheme.panel_stone(true, Color.WHITE if unlocked else Color(0.70, 0.68, 0.70), 12, 8))
 		_recipe_grid.add_child(card)
 
@@ -1160,12 +1285,12 @@ func _refresh_recipe_book() -> void:
 		row.add_child(info_v)
 
 		var hn := Label.new()
-		hn.text = ("%s (%s + %s)" % [hcfg["name"], a_cfg["name"], b_cfg["name"]]) if unlocked else "???  —  Keşfedilmedi"
+		hn.text = ("%s (%s + %s)" % [Loc.tr_str(hcfg["name"]), Loc.tr_str(a_cfg["name"]), Loc.tr_str(b_cfg["name"])]) if unlocked else Loc.t("???  —  Keşfedilmedi", "???  —  Undiscovered")
 		UiTheme.style_label(hn, 15, col.lightened(0.18) if unlocked else UiTheme.COL_PARCHMENT_DIM, true, 2)
 		info_v.add_child(hn)
 
 		var hd := Label.new()
-		hd.text = (hcfg["desc"].replace("HİBRİT (", "").split("): ")[-1]) if unlocked else ("İpucu: %s + ??? kulelerini birleştirerek keşfet!" % a_cfg["name"])
+		hd.text = (Loc.tr_str(hcfg["role"]) if Loc.is_en() else hcfg["desc"].replace("HİBRİT (", "").split("): ")[-1]) if unlocked else (Loc.t("İpucu: %s + ??? kulelerini birleştirerek keşfet!", "Hint: Merge %s + ??? to discover this hybrid!") % Loc.tr_str(a_cfg["name"]))
 		hd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		UiTheme.style_label(hd, 12, UiTheme.COL_PARCHMENT if unlocked else UiTheme.COL_PARCHMENT_DIM, false, 2)
 		info_v.add_child(hd)
@@ -1193,10 +1318,10 @@ func _build_draft_and_end_overlays(root: Control) -> void:
 	d_wrap.add_child(d_scroll)
 
 	var d_hdr := Label.new()
-	d_hdr.text = "DALGA TEMİZLENDİ — BİR GÜÇLENDİRME SEÇ"
+	d_hdr.text = Loc.t("DALGA TEMİZLENDİ — BİR GÜÇLENDİRME SEÇ", "WAVE CLEARED — CHOOSE AN UPGRADE")
 	d_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	d_hdr.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UiTheme.style_parchment_label(d_hdr, 24)
+	UiTheme.style_parchment_label(d_hdr, 22)
 	d_scroll.add_child(d_hdr)
 
 	_draft_cards_box = HBoxContainer.new()
@@ -1216,8 +1341,8 @@ func _build_draft_and_end_overlays(root: Control) -> void:
 	_end_overlay.add_child(e_center)
 
 	var e_card := PanelContainer.new()
-	e_card.custom_minimum_size = Vector2(720, 440)
-	e_card.add_theme_stylebox_override("panel", UiTheme.panel_wood(false, Color.WHITE, 36, 28))
+	e_card.custom_minimum_size = Vector2(720, 460)
+	e_card.add_theme_stylebox_override("panel", UiTheme.panel_wood(false, Color.WHITE, 36, 32))
 	e_center.add_child(e_card)
 
 	var ev := VBoxContainer.new()
@@ -1234,7 +1359,7 @@ func _build_draft_and_end_overlays(root: Control) -> void:
 	_end_title = Label.new()
 	_end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_end_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UiTheme.style_parchment_label(_end_title, 28)
+	UiTheme.style_parchment_label(_end_title, 26)
 	e_scroll.add_child(_end_title)
 
 	_end_stats = Label.new()
@@ -1248,21 +1373,21 @@ func _build_draft_and_end_overlays(root: Control) -> void:
 	ev.add_child(erow)
 
 	var btn_retry := Button.new()
-	btn_retry.text = "Tekrar Oyna"
+	btn_retry.text = Loc.t("Tekrar Oyna", "Play Again")
 	btn_retry.custom_minimum_size = Vector2(195, 52)
 	UiTheme.style_button(btn_retry, "emerald", 17)
 	btn_retry.pressed.connect(func(): restart_game_pressed.emit())
 	erow.add_child(btn_retry)
 
 	var btn_map := Button.new()
-	btn_map.text = "Bölgeler"
+	btn_map.text = Loc.t("Bölgeler", "Regions")
 	btn_map.custom_minimum_size = Vector2(175, 52)
 	UiTheme.style_button(btn_map, "bronze", 17)
 	btn_map.pressed.connect(func(): return_to_map_pressed.emit())
 	erow.add_child(btn_map)
 
 	var btn_mm := Button.new()
-	btn_mm.text = "Ana Menü"
+	btn_mm.text = Loc.t("Ana Menü", "Main Menu")
 	btn_mm.custom_minimum_size = Vector2(165, 52)
 	UiTheme.style_button(btn_mm, "stone", 17)
 	btn_mm.pressed.connect(func(): return_to_main_menu_pressed.emit())
@@ -1305,7 +1430,7 @@ func _on_synergies_changed(active: Array) -> void:
 		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sh.add_child(dot)
 		var lbl := Label.new()
-		lbl.text = syn["name"]
+		lbl.text = Loc.tr_str(syn["name"])
 		UiTheme.style_label(lbl, 12, UiTheme.COL_PARCHMENT, true, 2)
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sh.add_child(lbl)
@@ -1322,10 +1447,14 @@ func _on_lives_changed(lives: int, max_lives: int) -> void:
 	_lbl_lives.text = "%d/%d" % [lives, max_lives]
 
 func _on_wave_changed(wave_idx: int, total: int, title: String, active: bool) -> void:
-	_lbl_wave.text = "DALGA %d / %d" % [wave_idx, total]
-	_lbl_wave_title.text = title
+	_last_wave_idx = wave_idx
+	_last_wave_total = total
+	_last_wave_title = title
+	_last_wave_active = active
+	_lbl_wave.text = "%s %d / %d" % [Loc.t("DALGA", "WAVE"), wave_idx, total]
+	_lbl_wave_title.text = Loc.tr_str(title)
 	_btn_wave.disabled = active or wave_idx >= total
-	_btn_wave.text = "SAVAŞ\nSÜRÜYOR" if active else ("DALGA %d\nBAŞLAT" % (wave_idx + 1))
+	_btn_wave.text = Loc.t("SAVAŞ\nSÜRÜYOR", "BATTLE\nACTIVE") if active else (Loc.t("DALGA %d\nBAŞLAT", "START\nWAVE %d") % (wave_idx + 1))
 
 func _on_trap_cd_changed(trap_id: String, rem: float, _tot: float) -> void:
 	if not _trap_buttons.has(trap_id):
@@ -1351,7 +1480,7 @@ func set_speed_label(spd: float) -> void:
 	UiTheme.style_button(_btn_speed, "gold" if spd > 1.5 else "stone", 13)
 
 func set_mute_label(muted: bool) -> void:
-	_btn_mute.text = "Sessiz" if muted else "Ses"
+	_btn_mute.text = Loc.t("Sessiz", "Muted") if muted else Loc.t("Ses", "SFX")
 	UiTheme.style_button(_btn_mute, "crimson" if muted else "stone", 12)
 
 func highlight_build_tower(tower_id: String) -> void:
@@ -1376,8 +1505,8 @@ func show_inspector(tower: TowerEntity, has_merge_partner: bool = false, merge_m
 	var sprites: Array = cfg["sprites"]
 	_insp_icon.texture = _get_icon(sprites[mini(tower.level, sprites.size() - 1)])
 
-	var tier_tag := "Efsanevi Sv.4 ★" if tower.is_legendary_tier() else ("Sv.%d" % (tower.level + 1))
-	var hyb_tag := "[Hibrit] " if tower.is_hybrid() else ("[Füzyon] " if tower.is_infused() else "")
+	var tier_tag := Loc.t("Efsanevi Sv.4 ★", "Legendary Lv.4 ★") if tower.is_legendary_tier() else ("%s%d" % [Loc.t("Sv.", "Lv."), tower.level + 1])
+	var hyb_tag := Loc.t("[Hibrit] ", "[Hybrid] ") if tower.is_hybrid() else (Loc.t("[Füzyon] ", "[Fusion] ") if tower.is_infused() else "")
 	_insp_title.text = "%s%s (%s)" % [hyb_tag, tower.get_display_name(), tier_tag]
 	var tcol: Color = UiTheme.COL_GOLD
 	if tower.is_hybrid():
@@ -1389,38 +1518,41 @@ func show_inspector(tower: TowerEntity, has_merge_partner: bool = false, merge_m
 	if tower.tower_id == "rune_tower" and not tower.is_infused():
 		var sp_pct := int(round(float(cfg["aura_speed_bonus"][tower.level]) * _gs.rune_aura_mult * 100.0))
 		var cr_pct := int(round(float(cfg["aura_crit_bonus"][tower.level]) * _gs.rune_aura_mult * 100.0))
-		_insp_stats.text = "Aura Hız: +%d%%  |  Kritik: +%d%%" % [sp_pct, cr_pct]
-		_insp_dps.text = "Bağlı Kule: %d  •  Sürükle: Taşı / Birleştir" % tower.rune_links.size()
+		_insp_stats.text = "%s: +%d%%  |  %s: +%d%%" % [Loc.t("Aura Hız", "Aura Spd"), sp_pct, Loc.t("Kritik", "Crit"), cr_pct]
+		_insp_dps.text = "%s: %d  •  %s" % [Loc.t("Bağlı Kule", "Linked"), tower.rune_links.size(), Loc.t("Sürükle: Taşı / Birleştir", "Drag: Move / Merge")]
 		_btn_target.visible = false
 	else:
-		var buff_txt := " (Rün +%d%%)" % int(round(tower.aura_speed_bonus * 100.0)) if tower.aura_speed_bonus > 0.0 else ""
-		_insp_stats.text = "Hasar: %d  |  Hız: %.2f/sn%s  |  Menzil: %d" % [
-			int(round(tower.get_damage())), tower.get_fire_rate(), buff_txt, int(round(tower.get_range()))
+		var buff_txt := (" (%s +%d%%)" % [Loc.t("Rün", "Rune"), int(round(tower.aura_speed_bonus * 100.0))]) if tower.aura_speed_bonus > 0.0 else ""
+		_insp_stats.text = "%s: %d  |  %s: %.2f/s%s  |  %s: %d" % [
+			Loc.t("Hasar", "Dmg"), int(round(tower.get_damage())),
+			Loc.t("Hız", "Spd"), tower.get_fire_rate(), buff_txt,
+			Loc.t("Menzil", "Rng"), int(round(tower.get_range()))
 		]
-		_insp_dps.text = "Toplam Hasar: %d  |  DPS: %.1f  |  Öldürme: %d" % [
-			int(round(tower.total_damage_dealt)), tower.get_dps(), tower.total_kills
+		_insp_dps.text = "%s: %d  |  DPS: %.1f  |  %s: %d" % [
+			Loc.t("Toplam Hasar", "Total Dmg"), int(round(tower.total_damage_dealt)),
+			tower.get_dps(), Loc.t("Öldürme", "Kills"), tower.total_kills
 		]
 		_btn_target.visible = true
 		_btn_target.text = tower.get_target_mode_label()
 
 	if tower.can_upgrade():
 		var ucost := tower.get_upgrade_cost()
-		_btn_upgrade.text = "Geliştir (%dg)" % ucost
+		_btn_upgrade.text = "%s (%dg)" % [Loc.t("Geliştir", "Upgrade"), ucost]
 		_btn_upgrade.disabled = _gs.gold < ucost
 	elif tower.level == 2:
-		_btn_upgrade.text = "Merge → Sv.4"
+		_btn_upgrade.text = Loc.t("Merge → Sv.4", "Merge → Lv.4")
 		_btn_upgrade.disabled = true
 	else:
-		_btn_upgrade.text = "Maks Sv.4"
+		_btn_upgrade.text = Loc.t("Maks Sv.4", "Max Lv.4")
 		_btn_upgrade.disabled = true
 
 	_btn_merge.disabled = not has_merge_partner
-	_btn_merge.text = "Hedef Seç..." if merge_mode_active else "Birleştir"
+	_btn_merge.text = Loc.t("Hedef Seç...", "Pick Target...") if merge_mode_active else Loc.t("Birleştir", "Merge")
 	_btn_sell.text = "+%dg" % tower.get_sell_value()
 	_inspector_panel.visible = true
 
 func announce_wave(wave_num: int, title: String) -> void:
-	_wave_banner_lbl.text = "DALGA %d  —  %s" % [wave_num, title.to_upper()]
+	_wave_banner_lbl.text = "%s %d  —  %s" % [Loc.t("DALGA", "WAVE"), wave_num, title.to_upper()]
 	_wave_banner.visible = true
 	_wave_banner.modulate.a = 0.0
 	var tw := create_tween()
@@ -1437,7 +1569,12 @@ func _set_battle_hud_visible(vis: bool) -> void:
 	if not vis and _synergy_bar != null:
 		_synergy_bar.visible = false
 
-func show_main_menu(vis: bool) -> void:
+func show_main_menu(vis: bool, can_resume: bool = false) -> void:
+	_can_resume_battle = can_resume
+	if _btn_mm_resume != null:
+		_btn_mm_resume.visible = can_resume
+	if _btn_camp_resume != null:
+		_btn_camp_resume.visible = can_resume
 	_main_menu_overlay.visible = vis
 	if vis:
 		_refresh_campaign_header()
@@ -1449,10 +1586,15 @@ func show_main_menu(vis: bool) -> void:
 		_end_overlay.visible = false
 		if radial_wheel != null: radial_wheel.close_wheel()
 		if modals != null: modals.close_all()
-		if is_inside_tree():
+		if is_inside_tree() and not can_resume:
 			get_tree().paused = false
 
-func show_campaign_map(vis: bool) -> void:
+func show_campaign_map(vis: bool, can_resume: bool = false) -> void:
+	_can_resume_battle = can_resume
+	if _btn_camp_resume != null:
+		_btn_camp_resume.visible = can_resume
+	if _btn_mm_resume != null:
+		_btn_mm_resume.visible = can_resume
 	_main_menu_overlay.visible = false
 	_campaign_overlay.visible = vis
 	_set_battle_hud_visible(not vis)
@@ -1466,7 +1608,7 @@ func show_campaign_map(vis: bool) -> void:
 		_end_overlay.visible = false
 		if modals != null:
 			modals.close_all()
-		if is_inside_tree():
+		if is_inside_tree() and not can_resume:
 			get_tree().paused = false
 
 func show_card_draft(cards: Array) -> void:
@@ -1496,7 +1638,7 @@ func show_card_draft(cards: Array) -> void:
 		card_panel.add_child(cv)
 
 		var badge := Label.new()
-		badge.text = "✦  %s  ✦" % rinfo["label"]
+		badge.text = "✦  %s  ✦" % Loc.tr_str(rinfo["label"])
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		UiTheme.style_label(badge, 15, rcol.lightened(0.12), true, 3)
 		cv.add_child(badge)
@@ -1517,7 +1659,7 @@ func show_card_draft(cards: Array) -> void:
 		cv.add_child(desc)
 
 		var pick_btn := Button.new()
-		pick_btn.text = "Bu Kartı Seç"
+		pick_btn.text = Loc.t("Bu Kartı Seç", "Pick This Card")
 		pick_btn.custom_minimum_size = Vector2(204, 48)
 		pick_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var b_var := "gold" if card["rarity"] == "legendary" else ("sapphire" if card["rarity"] == "rare" else ("emerald" if card["rarity"] == "epic" else "bronze"))
@@ -1547,12 +1689,15 @@ func show_end_screen(won: bool, mvp_line: String = "") -> void:
 	var stars_txt := ""
 	if won:
 		var s := _gs.record_victory_stars()
-		stars_txt = "\nKazanılan Yıldız: " + "★".repeat(mini(3, s)) + (" (+%d Zorluk Bonusu)" % maxi(0, s - 3) if s > 3 else "")
-	_end_title.text = "ZAFER! %s TEMİZLENDİ" % _gs.current_level_id if won else "KALE DÜŞTÜ..."
-	var mvp_part := ("\nMVP Kule: " + mvp_line) if not mvp_line.is_empty() else ""
-	_end_stats.text = "Seviye: %s (%s)%s\nDalga: %d / %d  |  Yenilen Düşman: %d\nElemental Kombo: %d  |  Kart: %d%s" % [
-		_gs.current_level_name, GameData.DIFFICULTIES[_gs.difficulty_id]["label"], stars_txt,
-		_gs.current_wave, _gs.level_waves_total, _gs.enemies_killed, _gs.combos_triggered, _gs.cards_collected.size(), mvp_part
+		stars_txt = "\n%s: " % Loc.t("Kazanılan Yıldız", "Stars Earned") + "★".repeat(mini(3, s)) + ((" (+%d %s)" % [maxi(0, s - 3), Loc.t("Zorluk Bonusu", "Difficulty Bonus")]) if s > 3 else "")
+	_end_title.text = (Loc.t("ZAFER! %s TEMİZLENDİ", "VICTORY! %s CLEARED") % _gs.current_level_id) if won else Loc.t("KALE DÜŞTÜ...", "THE KEEP HAS FALLEN...")
+	var mvp_part := ("\n%s: " % Loc.t("MVP Kule", "MVP Tower") + mvp_line) if not mvp_line.is_empty() else ""
+	_end_stats.text = "%s: %s (%s)%s\n%s: %d / %d  |  %s: %d\n%s: %d  |  %s: %d%s" % [
+		Loc.t("Seviye", "Level"), Loc.tr_str(_gs.current_level_name), Loc.tr_str(GameData.DIFFICULTIES[_gs.difficulty_id]["label"]), stars_txt,
+		Loc.t("Dalga", "Wave"), _gs.current_wave, _gs.level_waves_total,
+		Loc.t("Yenilen Düşman", "Enemies Slain"), _gs.enemies_killed,
+		Loc.t("Elemental Kombo", "Elemental Combos"), _gs.combos_triggered,
+		Loc.t("Kart", "Cards"), _gs.cards_collected.size(), mvp_part
 	]
 
 func _show_tooltip(title: String, body: String, col: Color) -> void:

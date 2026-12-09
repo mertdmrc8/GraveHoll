@@ -72,9 +72,9 @@ func setup(p_id: String, p_pad_idx: int, gs: GameState, audio: AudioManager, vfx
 	z_index = int(position.y / 10.0) + 2
 
 func get_display_name() -> String:
-	var base_name: String = GameData.TOWERS[tower_id]["name"]
+	var base_name: String = Loc.tr_str(GameData.TOWERS[tower_id]["name"])
 	if not infused_id.is_empty() and GameData.INFUSIONS.has(infused_id):
-		return "%s %s" % [GameData.INFUSIONS[infused_id]["prefix"], base_name]
+		return "%s %s" % [Loc.tr_str(GameData.INFUSIONS[infused_id]["prefix"]), base_name]
 	return base_name
 
 func get_infusion_cfg() -> Dictionary:
@@ -195,17 +195,20 @@ func _play_fire_recoil(target_pos: Vector2 = Vector2.ZERO) -> void:
 		tw_slam.tween_property(_base_sprite, "scale", _base_scale, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		return
 
-	# Directional recoil kickback + squash-and-stretch + bright weapon flash!
-	var kick := -_last_aim_dir * 7.5
+	# Directional recoil kickback + facing tilt + squash-and-stretch + bright weapon flash!
+	var kick := -_last_aim_dir * 9.0
+	var tilt := clampf(_last_aim_dir.x * 0.065, -0.07, 0.07)
 	var tw := create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(_base_sprite, "scale", Vector2(_base_scale.x * 1.14, _base_scale.y * 0.87), 0.055).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_base_sprite, "scale", Vector2(_base_scale.x * 1.16, _base_scale.y * 0.85), 0.055).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_base_sprite, "position", _base_rest_pos + kick, 0.055).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_base_sprite, "modulate", _base_modulate * 1.24, 0.055)
+	tw.tween_property(_base_sprite, "rotation", tilt, 0.055).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_base_sprite, "modulate", _base_modulate * 1.28, 0.055)
 	tw.chain().set_parallel(true)
-	tw.tween_property(_base_sprite, "scale", _base_scale, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_base_sprite, "position", _base_rest_pos, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_base_sprite, "modulate", _base_modulate, 0.16)
+	tw.tween_property(_base_sprite, "scale", _base_scale, 0.17).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_base_sprite, "position", _base_rest_pos, 0.17).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_base_sprite, "rotation", 0.0, 0.17).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_base_sprite, "modulate", _base_modulate, 0.17)
 	if _top_sprite.visible:
 		var tw2 := create_tween()
 		tw2.tween_property(_top_sprite, "rotation", -0.55, 0.06)
@@ -330,7 +333,8 @@ func apply_merge_result(new_id: String, new_level: int, donor_invested: int, new
 	var is_leg := is_legendary_tier()
 	_audio.play("card_pick", -2.5, 0.03)
 	_audio.play("upgrade", -3.5, 0.05)
-	_camera.add_trauma(0.40 if is_leg else 0.28)
+	_camera.add_trauma(0.66 if is_leg else 0.48)
+	_camera.add_kick(Vector2(0.0, -1.0), 16.0 if is_leg else 10.0)
 
 	var burst_col: Color = Color(1.0, 0.86, 0.22) if is_leg else cfg["color"]
 	if is_infused():
@@ -353,12 +357,12 @@ func cycle_target_mode() -> void:
 
 func get_target_mode_label() -> String:
 	match target_mode:
-		TargetMode.FIRST: return "Öndeki"
-		TargetMode.STRONG: return "En Güçlü"
-		TargetMode.WEAK: return "En Zayıf"
-		TargetMode.CLOSEST: return "En Yakın"
-		TargetMode.ARMORED: return "En Zırhlı"
-	return "Öndeki"
+		TargetMode.FIRST: return Loc.tr_str("Öndeki")
+		TargetMode.STRONG: return Loc.tr_str("En Güçlü")
+		TargetMode.WEAK: return Loc.tr_str("En Zayıf")
+		TargetMode.CLOSEST: return Loc.tr_str("En Yakın")
+		TargetMode.ARMORED: return Loc.tr_str("En Zırhlı")
+	return Loc.tr_str("Öndeki")
 
 func _process(delta: float) -> void:
 	if _game_state.is_game_over or _game_state.is_in_menu:
@@ -508,6 +512,7 @@ func _do_chain_lightning(muzzle: Vector2, first_target: EnemyEntity, with_frost:
 	elif is_infused():
 		bolt_col = inf["color"]
 	VfxBurst.spawn_lightning_chain(_vfx_parent, pts, bolt_col)
+	_camera.add_trauma(0.22 if with_frost else 0.16)
 
 func _do_seismic_slam(is_magma: bool) -> void:
 	var cfg: Dictionary = GameData.TOWERS[tower_id]
@@ -538,7 +543,8 @@ func _do_seismic_slam(is_magma: bool) -> void:
 			VfxBurst.spawn_fire_explosion(_vfx_parent, position, 1.15)
 		else:
 			VfxBurst.spawn_shrapnel(_vfx_parent, position, Color(0.92, 0.80, 0.62))
-		_camera.add_trauma(0.34 if is_magma else 0.24)
+		_camera.add_trauma(0.58 if is_magma else 0.46)
+		_camera.add_kick(Vector2(0.0, 1.0), 18.0 if is_magma else 14.0)
 
 func _draw() -> void:
 	var cfg: Dictionary = GameData.TOWERS[tower_id]

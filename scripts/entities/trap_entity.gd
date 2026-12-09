@@ -143,6 +143,7 @@ func _process(delta: float) -> void:
 				_archer_sprite.flip_h = target.position.x > position.x
 				target.take_damage(24.0 * _game_state.dmg_mult, 0.35, "normal", true)
 				_audio.play("ballista_shot", -12.0, 0.15)
+				VfxBurst.spawn_lightning_chain(_vfx_parent, [position + Vector2(20, -14), target.position + Vector2(0, -18)], Color(1.0, 0.90, 0.56))
 				VfxBurst.spawn_shrapnel(_vfx_parent, target.position + Vector2(0, -18), Color(1.0, 0.9, 0.5))
 
 		queue_redraw()
@@ -164,7 +165,8 @@ func _detonate_barrel() -> void:
 	VfxBurst.spawn_fire_explosion(_vfx_parent, position, 1.1)
 	VfxBurst.spawn_ring(_vfx_parent, position, 135.0, Color(1.0, 0.55, 0.15, 0.9), 0.38, 5.0)
 	_audio.play("boom", -3.0, 0.05)
-	_camera.add_trauma(0.35)
+	_camera.add_trauma(0.52)
+	_camera.add_kick(Vector2(0.0, -1.0), 14.0)
 
 func _draw() -> void:
 	if trap_type == "barricade":

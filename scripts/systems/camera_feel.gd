@@ -1,11 +1,13 @@
 class_name CameraFeel
 extends Camera2D
 
-# Trauma^2 screen shake + smooth pan & zoom across the enlarged 2560x1440 valley!
+# Punchy Zoom-Compensated Screen Shake + Directional Kick + Smooth Pan & Zoom!
 var trauma: float = 0.0
-var decay: float = 2.6
-var max_offset := Vector2(18.0, 14.0)
-var max_roll: float = 0.016
+var decay: float = 2.4
+var max_offset := Vector2(36.0, 28.0)
+var max_roll: float = 0.022
+var shake_enabled: bool = true
+var _kick_offset := Vector2.ZERO
 var _time: float = 0.0
 
 var target_zoom: float = 0.64 # Exact full-map fit for 3000x1688 on 1920x1080!
@@ -36,9 +38,21 @@ func reset_view() -> void:
 	target_pos = GameData.WORLD_SIZE * 0.5
 	zoom = Vector2(target_zoom, target_zoom)
 	position = target_pos
+	trauma = 0.0
+	_kick_offset = Vector2.ZERO
+	offset = Vector2.ZERO
+	rotation = 0.0
 
 func add_trauma(amount: float) -> void:
+	if not shake_enabled:
+		return
 	trauma = clampf(trauma + amount, 0.0, 1.0)
+
+func add_kick(dir: Vector2, strength: float = 16.0) -> void:
+	if not shake_enabled:
+		return
+	var n := dir.normalized() if dir.length_squared() > 0.01 else Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized()
+	_kick_offset = (_kick_offset + n * strength).limit_length(48.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not pan_enabled:
@@ -85,15 +99,27 @@ func _process(delta: float) -> void:
 	target_pos.y = clampf(target_pos.y, min_y, max_y)
 	position = position.lerp(target_pos, clampf(unscaled_dt * 14.0, 0.0, 1.0))
 
-	if trauma <= 0.001:
+	if not shake_enabled:
+		trauma = 0.0
+		_kick_offset = Vector2.ZERO
 		offset = Vector2.ZERO
 		rotation = 0.0
 		return
-	_time += unscaled_dt * 42.0
-	var shake := trauma * trauma
-	offset = Vector2(
-		max_offset.x * shake * sin(_time * 1.7 + 0.4),
-		max_offset.y * shake * cos(_time * 2.3 + 1.1)
+
+	_kick_offset = _kick_offset.lerp(Vector2.ZERO, clampf(unscaled_dt * 18.0, 0.0, 1.0))
+
+	if trauma <= 0.001 and _kick_offset.length_squared() < 0.05:
+		offset = Vector2.ZERO
+		rotation = 0.0
+		return
+
+	_time += unscaled_dt * 54.0
+	var shake := pow(trauma, 1.45)
+	var zoom_comp := 1.0 / maxf(0.45, zoom.x)
+	var jitter := Vector2(
+		max_offset.x * zoom_comp * shake * (sin(_time * 1.9 + 0.4) * 0.7 + cos(_time * 3.1) * 0.3),
+		max_offset.y * zoom_comp * shake * (cos(_time * 2.5 + 1.1) * 0.7 + sin(_time * 3.7) * 0.3)
 	)
-	rotation = max_roll * shake * sin(_time * 1.3)
+	offset = jitter + _kick_offset * zoom_comp
+	rotation = max_roll * shake * sin(_time * 1.5)
 	trauma = maxf(0.0, trauma - decay * unscaled_dt)

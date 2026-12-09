@@ -50,7 +50,8 @@ var _pad_press_idx: int = -1
 var _pad_press_pos := Vector2.ZERO
 var _pad_dragging: bool = false
 
-# Wave Spawner
+# Wave Spawner & Active Battle State
+var _has_active_battle: bool = false
 var _spawn_queue: Array[Dictionary] = []
 var _wave_elapsed: float = 0.0
 var _auto_wave_timer: float = 0.0
@@ -264,6 +265,8 @@ func _connect_hud() -> void:
 	_hud.tower_sell_pressed.connect(_on_sell_selected_tower)
 	_hud.tower_target_cycled.connect(_on_cycle_selected_target)
 	_hud.draft_card_chosen.connect(_on_draft_card_chosen)
+	_hud.resume_battle_pressed.connect(_on_resume_active_battle)
+	_hud.language_changed.connect(_on_language_changed)
 
 	# Radial Wheel connections (#14)
 	_hud.radial_wheel.build_picked.connect(func(p_idx: int, tid: String):
@@ -284,48 +287,80 @@ func _world_to_screen(wpos: Vector2) -> Vector2:
 	return get_viewport().get_canvas_transform() * wpos
 
 func _on_level_selected(region_idx: int, level_idx: int) -> void:
+	get_tree().paused = false
 	Engine.time_scale = 1.0
 	_state.game_speed = 1.0
 	_hud.set_speed_label(1.0)
 	_clear_battlefield()
 	var lcfg := _state.start_level(region_idx, level_idx)
 	_apply_level_layout(lcfg)
+	_has_active_battle = true
 	_state.is_in_menu = false
 	_camera.reset_view()
 	_camera.pan_enabled = true
-	_hud.show_campaign_map(false)
+	_hud.show_campaign_map(false, false)
 	_audio.play("wave_horn", -7.0, 0.04)
 	_audio.play_music("battle")
 	_refresh_portal_preview()
 
 func _on_return_to_campaign_map() -> void:
-	Engine.time_scale = 1.0
-	_state.game_speed = 1.0
-	_hud.set_speed_label(1.0)
-	_clear_battlefield()
+	# Preserve active battle if one is running so player can return with ZERO progress lost!
+	var keep_battle := _has_active_battle and not _state.is_game_over
+	if not keep_battle:
+		Engine.time_scale = 1.0
+		_state.game_speed = 1.0
+		_hud.set_speed_label(1.0)
+		_clear_battlefield()
+		_camera.reset_view()
+	else:
+		_cancel_all_modes()
 	_state.is_in_menu = true
-	_camera.reset_view()
 	_camera.pan_enabled = false
 	_portal_banner.hide_preview()
-	_hud.show_campaign_map(true)
-	_audio.play_music("menu")
+	_hud.show_campaign_map(true, keep_battle)
+	get_tree().paused = keep_battle
+	if not keep_battle:
+		_audio.play_music("menu")
 
 func _on_return_to_main_menu() -> void:
-	Engine.time_scale = 1.0
-	_state.game_speed = 1.0
-	_hud.set_speed_label(1.0)
-	_clear_battlefield()
+	var keep_battle := _has_active_battle and not _state.is_game_over
+	if not keep_battle:
+		Engine.time_scale = 1.0
+		_state.game_speed = 1.0
+		_hud.set_speed_label(1.0)
+		_clear_battlefield()
+		_camera.reset_view()
+	else:
+		_cancel_all_modes()
 	_state.is_in_menu = true
-	_camera.reset_view()
 	_camera.pan_enabled = false
 	_portal_banner.hide_preview()
-	_hud.show_main_menu(true)
-	_audio.play_music("menu")
+	_hud.show_main_menu(true, keep_battle)
+	get_tree().paused = keep_battle
+	if not keep_battle:
+		_audio.play_music("menu")
+
+func _on_resume_active_battle() -> void:
+	if not _has_active_battle or _state.is_game_over:
+		return
+	get_tree().paused = false
+	_state.is_in_menu = false
+	_camera.pan_enabled = true
+	_hud.show_campaign_map(false, false)
+	if not _state.wave_active:
+		_refresh_portal_preview()
+	_audio.play_music("battle")
+
+func _on_language_changed() -> void:
+	_refresh_selected_inspector()
+	if not _state.is_in_menu and not _state.wave_active:
+		_refresh_portal_preview()
 
 func _on_restart_game() -> void:
 	_on_level_selected(_state.current_region_idx, _state.current_level_idx)
 
 func _on_game_ended(won: bool) -> void:
+	_has_active_battle = false
 	_portal_banner.hide_preview()
 	var mvp_txt := ""
 	var best_t: TowerEntity = null
@@ -334,7 +369,11 @@ func _on_game_ended(won: bool) -> void:
 			if best_t == null or t.total_damage_dealt > best_t.total_damage_dealt:
 				best_t = t
 	if best_t != null:
-		mvp_txt = "%s (%d Hasar, %d Öldürme)" % [best_t.get_display_name(), int(round(best_t.total_damage_dealt)), best_t.total_kills]
+		mvp_txt = "%s (%d %s, %d %s)" % [
+			best_t.get_display_name(),
+			int(round(best_t.total_damage_dealt)), Loc.t("Hasar", "Dmg"),
+			best_t.total_kills, Loc.t("Öldürme", "Kills")
+		]
 	_hud.show_end_screen(won, mvp_txt)
 
 func _clear_battlefield() -> void:
@@ -666,23 +705,36 @@ func _on_boss_summon(pos: Vector2, wp_idx: int, waypoints: Array[Vector2], enemy
 
 func _on_boss_silence(pos: Vector2, radius: float, duration: float) -> void:
 	_audio.play("base_hit", -4.0, 0.1)
-	_camera.add_trauma(0.32)
+	_camera.add_trauma(0.55)
+	_camera.add_kick(Vector2(0.0, 1.0), 16.0)
 	for t in _pad_towers.values():
 		if is_instance_valid(t) and t.position.distance_to(pos) <= radius:
 			t.apply_silence(duration)
 
-func _on_enemy_died(_e: EnemyEntity, gold_reward: int) -> void:
+func _on_enemy_died(e: EnemyEntity, gold_reward: int) -> void:
 	_state.enemies_killed += 1
 	_save.total_kills_all_time += 1
 	_state.add_gold(gold_reward)
 	_audio.play("coin", -13.0, 0.14)
+	if e != null and e.is_boss:
+		_camera.add_trauma(0.68)
+		_camera.add_kick(Vector2(0.0, -1.0), 20.0)
 
 func _on_enemy_reached_castle(_e: EnemyEntity, lives_dmg: int) -> void:
 	_state.damage_castle(lives_dmg)
 	_audio.play("base_hit", -3.0, 0.05)
-	_camera.add_trauma(0.45)
-	VfxBurst.spawn_ring(_vfx_layer, _active_castle_pos, 130.0, Color(1.0, 0.25, 0.22, 0.9), 0.4, 6.0)
-	VfxBurst.spawn_popup(_vfx_layer, _active_castle_pos + Vector2(0, -100), "-%d CAN!" % lives_dmg, Color(1.0, 0.28, 0.25), 26, true)
+	_camera.add_trauma(0.72)
+	_camera.add_kick(Vector2(1.0, 0.0), 22.0)
+	if _castle_sprite != null and is_instance_valid(_castle_sprite):
+		var c_base := _castle_sprite.position
+		var tw := create_tween()
+		tw.tween_property(_castle_sprite, "modulate", Color(1.5, 0.45, 0.40), 0.06)
+		tw.parallel().tween_property(_castle_sprite, "position", c_base + Vector2(12.0, 0.0), 0.06)
+		tw.tween_property(_castle_sprite, "position", c_base + Vector2(-10.0, 0.0), 0.06)
+		tw.tween_property(_castle_sprite, "position", c_base, 0.12)
+		tw.parallel().tween_property(_castle_sprite, "modulate", Color.WHITE, 0.18)
+	VfxBurst.spawn_ring(_vfx_layer, _active_castle_pos, 145.0, Color(1.0, 0.25, 0.22, 0.92), 0.45, 7.0)
+	VfxBurst.spawn_popup(_vfx_layer, _active_castle_pos + Vector2(0, -100), "-%d %s!" % [lives_dmg, Loc.t("CAN", "HP")], Color(1.0, 0.28, 0.25), 26, true)
 
 func _process(delta: float) -> void:
 	var t_now := Time.get_ticks_msec() * 0.0025
@@ -799,6 +851,13 @@ func _input(event: InputEvent) -> void:
 	if _state.is_in_menu or _state.is_game_over:
 		return
 
+	# Intercept SPACE before Godot GUI focus can accidentally trigger a clicked tower button!
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
+		if not _hud.is_any_modal_open() and not _hud._draft_overlay.visible:
+			get_viewport().set_input_as_handled()
+			_start_next_wave()
+			return
+
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		if _dock_dragging:
 			var tid := _dock_drag_id
@@ -836,6 +895,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _hud.is_any_modal_open():
 				if _hud._recipe_overlay.visible: _hud.toggle_recipe_book()
 				else: _hud.modals.close_all()
+			elif _state.is_in_menu and _has_active_battle and not _state.is_game_over:
+				_on_resume_active_battle()
 			elif not _state.is_in_menu and not _state.is_game_over:
 				if not _build_tower_id.is_empty() or not _active_trap_id.is_empty() or _hud.radial_wheel.visible:
 					_cancel_all_modes()
@@ -957,7 +1018,8 @@ func _deploy_trap(tid: String, pos: Vector2) -> void:
 		VfxBurst.spawn_ring(_vfx_layer, pos, 180.0, Color(0.45, 0.84, 1.0, 0.95), 0.42, 6.0)
 		_audio.play("lightning_zap", -2.0, 0.05)
 		_audio.play("boom", -6.0, 0.06)
-		_camera.add_trauma(0.45)
+		_camera.add_trauma(0.68)
+		_camera.add_kick(Vector2(0.0, 1.0), 20.0)
 		for node in get_tree().get_nodes_in_group("enemies"):
 			if node is EnemyEntity and not node.is_dead:
 				var en: EnemyEntity = node
@@ -1097,6 +1159,18 @@ func _run_visual_verification_capture() -> void:
 	_portal_banner.hide_preview()
 	for _i in 45: await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(out_dir + "/25_v102_shaders_boss_shield.png")
+
+	# Shot 28: v1.0.4 ENGLISH MODE + RETURN TO BATTLE FROM REGIONS!
+	Loc.set_lang("en")
+	_hud._on_language_toggled()
+	_on_return_to_campaign_map()
+	for _i in 10: await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out_dir + "/28_v104_en_campaign_resume.png")
+	_on_resume_active_battle()
+	for _i in 10: await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out_dir + "/29_v104_en_battle_hud.png")
+	Loc.set_lang("tr")
+	_hud._on_language_toggled()
 
 	_save.discovered_hybrids = saved_hybrids
 	_save.save_data()

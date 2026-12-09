@@ -9,6 +9,7 @@ extends Control
 # - Help & Mechanics Guide ([H] YARDIM)
 
 signal settings_changed()
+signal language_toggled()
 signal resume_pressed()
 signal restart_pressed()
 signal return_to_map_pressed()
@@ -46,6 +47,8 @@ var _sfx_slider: HSlider
 var _pan_slider: HSlider
 var _chk_fullscreen: CheckButton
 var _chk_dmg_nums: CheckButton
+var _chk_screen_shake: CheckButton
+var _btn_lang: Button
 
 var _toast_panel: PanelContainer
 var _toast_title: Label
@@ -171,14 +174,32 @@ func open_update_checker(auto_check: bool = true, pause_world: bool = false) -> 
 func toggle_pause_settings(in_battle: bool) -> void:
 	if _pause_overlay.visible:
 		_pause_overlay.visible = false
-		get_tree().paused = false
+		if is_inside_tree():
+			get_tree().paused = false
 		return
 	close_all()
-	_pause_title_lbl.text = "OYUN MENÜSÜ & AYARLAR" if in_battle else "AYARLAR"
+	_pause_title_lbl.text = Loc.t("OYUN MENÜSÜ & AYARLAR", "GAME MENU & SETTINGS") if in_battle else Loc.t("AYARLAR", "SETTINGS")
 	_pause_battle_btns.visible = in_battle
 	_pause_overlay.visible = true
-	if in_battle:
+	if in_battle and is_inside_tree():
 		get_tree().paused = true
+
+func rebuild_for_language() -> void:
+	var was_pause := _pause_overlay != null and _pause_overlay.visible
+	var was_battle_pause := _pause_battle_btns != null and _pause_battle_btns.visible
+	for ch in get_children():
+		ch.queue_free()
+	_build_skill_tree()
+	_build_bestiary()
+	_build_achievements()
+	_build_help_modal()
+	_build_update_modal()
+	_build_pause_settings()
+	_build_toast()
+	if was_pause:
+		_pause_title_lbl.text = Loc.t("OYUN MENÜSÜ & AYARLAR", "GAME MENU & SETTINGS") if was_battle_pause else Loc.t("AYARLAR", "SETTINGS")
+		_pause_battle_btns.visible = was_battle_pause
+		_pause_overlay.visible = true
 
 # ==============================================================================
 # 1. PERMANENT STAR SKILL TREE (#2)
@@ -208,7 +229,7 @@ func _build_skill_tree() -> void:
 	v.add_child(hdr)
 
 	var ttl := Label.new()
-	ttl.text = "YETENEK AĞACI — KALICI YILDIZ YÜKSELTMELERİ"
+	ttl.text = Loc.t("YETENEK AĞACI — KALICI YILDIZ YÜKSELTMELERİ", "SKILL TREE — PERMANENT STAR UPGRADES")
 	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ttl.add_theme_font_size_override("font_size", 26)
 	ttl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.30))
@@ -220,7 +241,7 @@ func _build_skill_tree() -> void:
 	hdr.add_child(_skill_stars_lbl)
 
 	var reset_b := Button.new()
-	reset_b.text = "SIFIRLA"
+	reset_b.text = Loc.t("SIFIRLA", "RESET")
 	reset_b.custom_minimum_size = Vector2(100, 40)
 	_style_btn(reset_b, Color(0.32, 0.22, 0.14), Color(0.48, 0.32, 0.18), Color(1.0, 0.72, 0.30), 14)
 	reset_b.pressed.connect(func():
@@ -231,7 +252,7 @@ func _build_skill_tree() -> void:
 	hdr.add_child(reset_b)
 
 	var cls := Button.new()
-	cls.text = "KAPAT"
+	cls.text = Loc.t("KAPAT", "CLOSE")
 	cls.custom_minimum_size = Vector2(100, 40)
 	_style_btn(cls, Color(0.50, 0.16, 0.14), Color(0.70, 0.22, 0.18), Color(1.0, 0.55, 0.40), 14)
 	cls.pressed.connect(close_all)
@@ -278,13 +299,13 @@ func _refresh_skill_tree() -> void:
 		h.add_child(tv)
 
 		var n_lbl := Label.new()
-		n_lbl.text = "[%s]  %s" % [sk["branch"], sk["name"]]
+		n_lbl.text = "[%s]  %s" % [Loc.tr_str(sk["branch"]), Loc.tr_str(sk["name"])]
 		n_lbl.add_theme_font_size_override("font_size", 17)
 		n_lbl.add_theme_color_override("font_color", Color(0.55, 1.0, 0.50) if owned else Color(1.0, 0.90, 0.45))
 		tv.add_child(n_lbl)
 
 		var d_lbl := Label.new()
-		d_lbl.text = sk["desc"]
+		d_lbl.text = Loc.tr_str(sk["desc"])
 		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d_lbl.add_theme_font_size_override("font_size", 14)
 		d_lbl.add_theme_color_override("font_color", Color(0.90, 0.88, 0.82))
@@ -294,11 +315,11 @@ func _refresh_skill_tree() -> void:
 		btn.custom_minimum_size = Vector2(130, 48)
 		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if owned:
-			btn.text = "AÇILDI ✓"
+			btn.text = Loc.t("AÇILDI ✓", "UNLOCKED ✓")
 			btn.disabled = true
 			_style_btn(btn, Color(0.16, 0.36, 0.16), Color(0.16, 0.36, 0.16), Color(0.45, 0.92, 0.45), 14)
 		else:
-			btn.text = "AÇ (%d ★)" % cost
+			btn.text = "%s (%d ★)" % [Loc.t("AÇ", "BUY"), cost]
 			btn.disabled = not can_buy
 			_style_btn(btn, Color(0.50, 0.36, 0.10), Color(0.68, 0.48, 0.14), Color(1.0, 0.86, 0.28), 15)
 			btn.pressed.connect(func():
@@ -336,14 +357,14 @@ func _build_bestiary() -> void:
 	v.add_child(hdr)
 
 	var ttl := Label.new()
-	ttl.text = "DÜŞMAN ANSİKLOPEDİSİ — %d DÜŞMAN TÜRÜ & KARŞI TAKTİKLER" % GameData.ENEMIES.size()
+	ttl.text = Loc.t("DÜŞMAN ANSİKLOPEDİSİ — %d DÜŞMAN TÜRÜ & KARŞI TAKTİKLER", "ENEMY BESTIARY — %d ENEMIES & COUNTERS") % GameData.ENEMIES.size()
 	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ttl.add_theme_font_size_override("font_size", 26)
 	ttl.add_theme_color_override("font_color", Color(1.0, 0.74, 0.34))
 	hdr.add_child(ttl)
 
 	var cls := Button.new()
-	cls.text = "KAPAT [B]"
+	cls.text = Loc.t("KAPAT [B]", "CLOSE [B]")
 	cls.custom_minimum_size = Vector2(120, 40)
 	_style_btn(cls, Color(0.50, 0.16, 0.14), Color(0.70, 0.22, 0.18), Color(1.0, 0.55, 0.40), 14)
 	cls.pressed.connect(close_all)
@@ -740,13 +761,13 @@ func _refresh_achievements() -> void:
 		card.add_child(iv)
 
 		var tl := Label.new()
-		tl.text = ("%s  %s  (+%d ★)" % ["🏆" if done else "🔒", ach["title"], int(ach["bonus_stars"])])
+		tl.text = ("%s  %s  (+%d ★)" % ["🏆" if done else "🔒", Loc.tr_str(ach["title"]), int(ach["bonus_stars"])])
 		tl.add_theme_font_size_override("font_size", 17)
 		tl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.34) if done else Color(0.72, 0.72, 0.78))
 		iv.add_child(tl)
 
 		var dl := Label.new()
-		dl.text = ach["desc"]
+		dl.text = Loc.tr_str(ach["desc"])
 		dl.add_theme_font_size_override("font_size", 14)
 		dl.add_theme_color_override("font_color", Color(0.88, 0.88, 0.84) if done else Color(0.62, 0.62, 0.68))
 		iv.add_child(dl)
@@ -797,13 +818,13 @@ func _show_toast(title_txt: String, desc_txt: String, border_col: Color) -> void
 	tw.tween_callback(func(): _toast_panel.visible = false)
 
 func _show_achievement_toast(ach: Dictionary) -> void:
-	_show_toast("BAŞARIM AÇILDI: %s (+%d ★)" % [ach["title"], int(ach["bonus_stars"])], ach["desc"], Color(1.0, 0.86, 0.24))
+	_show_toast("%s: %s (+%d ★)" % [Loc.t("BAŞARIM AÇILDI", "ACHIEVEMENT UNLOCKED"), Loc.tr_str(ach["title"]), int(ach["bonus_stars"])], Loc.tr_str(ach["desc"]), Color(1.0, 0.86, 0.24))
 
 func _show_hybrid_discovered_toast(hid: String) -> void:
 	if not GameData.TOWERS.has(hid):
 		return
 	var hcfg: Dictionary = GameData.TOWERS[hid]
-	_show_toast("YENİ HİBRİT KEŞFEDİLDİ: %s!" % hcfg["name"], "Tarif Kitabına ([M]) kalıcı olarak eklendi!", Color(0.42, 0.94, 1.0))
+	_show_toast("%s: %s!" % [Loc.t("YENİ HİBRİT KEŞFEDİLDİ", "NEW HYBRID DISCOVERED"), Loc.tr_str(hcfg["name"])], Loc.t("Tarif Kitabına ([M]) kalıcı olarak eklendi!", "Permanently added to your Recipe Book ([M])!"), Color(0.42, 0.94, 1.0))
 
 # ==============================================================================
 # 5. PAUSE & SETTINGS MENU (#19 — ESC)
@@ -821,42 +842,41 @@ func _build_pause_settings() -> void:
 	_pause_overlay.add_child(c)
 
 	var p := PanelContainer.new()
-	p.custom_minimum_size = Vector2(600, 560)
+	p.custom_minimum_size = Vector2(620, 640)
 	p.add_theme_stylebox_override("panel", _make_style(Color(0.10, 0.10, 0.12, 0.97), Color(0.92, 0.76, 0.30), 3, 18))
 	c.add_child(p)
 
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 13)
+	v.add_theme_constant_override("separation", 11)
 	p.add_child(v)
 
 	_pause_title_lbl = Label.new()
-	_pause_title_lbl.text = "OYUN MENÜSÜ & AYARLAR"
+	_pause_title_lbl.text = Loc.t("OYUN MENÜSÜ & AYARLAR", "GAME MENU & SETTINGS")
 	_pause_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_pause_title_lbl.add_theme_font_size_override("font_size", 28)
-	_pause_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.32))
+	UiTheme.style_label(_pause_title_lbl, 26, UiTheme.COL_GOLD, true, 3)
 	v.add_child(_pause_title_lbl)
 
-	_music_slider = _add_slider_row(v, "Müzik Sesi", 0.0, 1.0, 0.05, float(_save.settings["music_vol"]), func(val: float):
+	_music_slider = _add_slider_row(v, Loc.t("Müzik Sesi", "Music Volume"), 0.0, 1.0, 0.05, float(_save.settings["music_vol"]), func(val: float):
 		_save.settings["music_vol"] = val
 		_audio.set_music_volume(val)
 		_save.save_data()
 	)
-	_sfx_slider = _add_slider_row(v, "Efekt Sesi", 0.0, 1.0, 0.05, float(_save.settings["sfx_vol"]), func(val: float):
+	_sfx_slider = _add_slider_row(v, Loc.t("Efekt Sesi", "SFX Volume"), 0.0, 1.0, 0.05, float(_save.settings["sfx_vol"]), func(val: float):
 		_save.settings["sfx_vol"] = val
 		_audio.set_sfx_volume(val)
 		_save.save_data()
 	)
-	_pan_slider = _add_slider_row(v, "Kamera Hızı", 0.5, 2.0, 0.1, float(_save.settings["pan_speed"]), func(val: float):
+	_pan_slider = _add_slider_row(v, Loc.t("Kamera Hızı", "Camera Speed"), 0.5, 2.0, 0.1, float(_save.settings["pan_speed"]), func(val: float):
 		_save.settings["pan_speed"] = val
 		_camera.pan_speed_mult = val
 		_save.save_data()
 	)
 
 	_chk_fullscreen = CheckButton.new()
-	_chk_fullscreen.text = "Tam Ekran Modu"
+	_chk_fullscreen.text = Loc.t("Tam Ekran Modu", "Fullscreen Mode")
 	_chk_fullscreen.button_pressed = bool(_save.settings["fullscreen"])
-	_chk_fullscreen.add_theme_font_size_override("font_size", 16)
+	_chk_fullscreen.add_theme_font_size_override("font_size", 15)
 	_chk_fullscreen.toggled.connect(func(on: bool):
 		_save.settings["fullscreen"] = on
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
@@ -865,9 +885,9 @@ func _build_pause_settings() -> void:
 	v.add_child(_chk_fullscreen)
 
 	_chk_dmg_nums = CheckButton.new()
-	_chk_dmg_nums.text = "Hasar Sayılarını Göster"
+	_chk_dmg_nums.text = Loc.t("Hasar Sayılarını Göster", "Show Damage Numbers")
 	_chk_dmg_nums.button_pressed = bool(_save.settings["show_damage_nums"])
-	_chk_dmg_nums.add_theme_font_size_override("font_size", 16)
+	_chk_dmg_nums.add_theme_font_size_override("font_size", 15)
 	_chk_dmg_nums.toggled.connect(func(on: bool):
 		_save.settings["show_damage_nums"] = on
 		_save.save_data()
@@ -875,13 +895,40 @@ func _build_pause_settings() -> void:
 	)
 	v.add_child(_chk_dmg_nums)
 
+	_chk_screen_shake = CheckButton.new()
+	_chk_screen_shake.text = Loc.t("Ekran Sarsıntısı (Screen Shake)", "Screen Shake")
+	_chk_screen_shake.button_pressed = bool(_save.settings.get("screen_shake", true))
+	_chk_screen_shake.add_theme_font_size_override("font_size", 15)
+	_chk_screen_shake.toggled.connect(func(on: bool):
+		_save.settings["screen_shake"] = on
+		_camera.shake_enabled = on
+		if on:
+			_camera.add_trauma(0.45)
+		_save.save_data()
+	)
+	v.add_child(_chk_screen_shake)
+
+	_btn_lang = Button.new()
+	_btn_lang.text = Loc.t("Dil / Language: Türkçe (TR → EN)", "Language / Dil: English (EN → TR)")
+	_btn_lang.custom_minimum_size = Vector2(390, 42)
+	_btn_lang.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	UiTheme.style_button(_btn_lang, "gold", 14)
+	_btn_lang.pressed.connect(func():
+		var nxt := "en" if not Loc.is_en() else "tr"
+		Loc.set_lang(nxt)
+		_save.settings["language"] = nxt
+		_save.save_data()
+		language_toggled.emit()
+	)
+	v.add_child(_btn_lang)
+
 	_pause_battle_btns = HBoxContainer.new()
 	_pause_battle_btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	_pause_battle_btns.add_theme_constant_override("separation", 10)
 	v.add_child(_pause_battle_btns)
 
 	var b_rst := Button.new()
-	b_rst.text = "YENİDEN"
+	b_rst.text = Loc.t("YENİDEN", "RESTART")
 	b_rst.custom_minimum_size = Vector2(130, 44)
 	_style_btn(b_rst, Color(0.45, 0.32, 0.14), Color(0.60, 0.44, 0.18), Color(1.0, 0.80, 0.34), 14)
 	b_rst.pressed.connect(func():
@@ -891,7 +938,7 @@ func _build_pause_settings() -> void:
 	_pause_battle_btns.add_child(b_rst)
 
 	var b_map := Button.new()
-	b_map.text = "BÖLGELER"
+	b_map.text = Loc.t("BÖLGELER", "REGIONS")
 	b_map.custom_minimum_size = Vector2(130, 44)
 	_style_btn(b_map, Color(0.20, 0.30, 0.44), Color(0.28, 0.42, 0.60), Color(0.58, 0.84, 1.0), 14)
 	b_map.pressed.connect(func():
@@ -901,7 +948,7 @@ func _build_pause_settings() -> void:
 	_pause_battle_btns.add_child(b_map)
 
 	var b_menu := Button.new()
-	b_menu.text = "ANA MENÜ"
+	b_menu.text = Loc.t("ANA MENÜ", "MAIN MENU")
 	b_menu.custom_minimum_size = Vector2(130, 44)
 	_style_btn(b_menu, Color(0.36, 0.22, 0.36), Color(0.50, 0.30, 0.50), Color(0.86, 0.62, 1.0), 14)
 	b_menu.pressed.connect(func():
@@ -911,8 +958,8 @@ func _build_pause_settings() -> void:
 	_pause_battle_btns.add_child(b_menu)
 
 	var b_upd := Button.new()
-	b_upd.text = "GÜNCELLEMELERİ DENETLE"
-	b_upd.custom_minimum_size = Vector2(362, 42)
+	b_upd.text = Loc.t("GÜNCELLEMELERİ DENETLE", "CHECK FOR UPDATES")
+	b_upd.custom_minimum_size = Vector2(390, 42)
 	b_upd.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_style_btn(b_upd, Color(0.12, 0.28, 0.42), Color(0.18, 0.40, 0.60), Color(0.45, 0.88, 1.0), 14)
 	b_upd.pressed.connect(func():
@@ -926,7 +973,7 @@ func _build_pause_settings() -> void:
 	v.add_child(brow2)
 
 	var b_res := Button.new()
-	b_res.text = "DEVAM ET"
+	b_res.text = Loc.t("DEVAM ET", "RESUME")
 	b_res.custom_minimum_size = Vector2(190, 48)
 	_style_btn(b_res, Color(0.18, 0.48, 0.22), Color(0.26, 0.62, 0.30), Color(0.65, 0.96, 0.48), 16)
 	b_res.pressed.connect(func():
@@ -936,8 +983,8 @@ func _build_pause_settings() -> void:
 	brow2.add_child(b_res)
 
 	var b_quit := Button.new()
-	b_quit.text = "OYUNDAN ÇIK"
-	b_quit.custom_minimum_size = Vector2(160, 48)
+	b_quit.text = Loc.t("OYUNDAN ÇIK", "QUIT GAME")
+	b_quit.custom_minimum_size = Vector2(180, 48)
 	_style_btn(b_quit, Color(0.48, 0.14, 0.14), Color(0.68, 0.20, 0.18), Color(1.0, 0.48, 0.38), 15)
 	b_quit.pressed.connect(func():
 		_save.save_data()
@@ -965,3 +1012,5 @@ func _apply_saved_settings() -> void:
 	_audio.set_music_volume(float(_save.settings.get("music_vol", 0.55)))
 	_audio.set_sfx_volume(float(_save.settings.get("sfx_vol", 0.80)))
 	_camera.pan_speed_mult = float(_save.settings.get("pan_speed", 1.0))
+	_camera.shake_enabled = bool(_save.settings.get("screen_shake", true))
+	Loc.set_lang(str(_save.settings.get("language", "tr")))

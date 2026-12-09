@@ -45,6 +45,8 @@ var settings: Dictionary = {
 	"sfx_vol": 0.80,
 	"fullscreen": false,
 	"show_damage_nums": true,
+	"screen_shake": true,
+	"language": "tr",
 	"pan_speed": 1.0,
 }
 
@@ -107,6 +109,7 @@ func load_data() -> void:
 	if d.has("settings") and typeof(d["settings"]) == TYPE_DICTIONARY:
 		for k in d["settings"].keys():
 			settings[k] = d["settings"][k]
+	Loc.set_lang(str(settings.get("language", "tr")))
 
 func save_data() -> void:
 	var path := _pick_save_path(true)

@@ -56,10 +56,11 @@ func open_build_wheel(screen_pos: Vector2, pad_idx: int) -> void:
 		var pos := Vector2(cos(ang), sin(ang)) * rad
 
 		var btn := Button.new()
+		btn.focus_mode = Control.FOCUS_NONE
 		btn.custom_minimum_size = Vector2(58, 58)
 		btn.size = Vector2(58, 58)
 		btn.position = pos - Vector2(29, 29)
-		btn.tooltip_text = "%s (%dg) — %s" % [cfg["name"], cost, cfg["role"]]
+		btn.tooltip_text = "%s (%dg) — %s" % [Loc.tr_str(cfg["name"]), cost, Loc.tr_str(cfg["role"])]
 		var affordable := _gs.gold >= cost
 		var st_n := _make_round_style(Color(0.15, 0.11, 0.09, 0.96), Color(0.86, 0.68, 0.30) if affordable else Color(0.55, 0.25, 0.22), 3)
 		var st_h := _make_round_style(Color(0.28, 0.20, 0.14, 0.98), Color(1.0, 0.88, 0.36), 3)
@@ -105,14 +106,14 @@ func open_tower_wheel(screen_pos: Vector2, tower: TowerEntity, has_merge: bool) 
 		{
 			"id": "upgrade",
 			"pos": Vector2(0, -82),
-			"label": ("▲ %dg" % tower.get_upgrade_cost()) if tower.can_upgrade() else "MAKS",
+			"label": ("▲ %dg" % tower.get_upgrade_cost()) if tower.can_upgrade() else Loc.t("MAKS", "MAX"),
 			"col": Color(0.45, 0.96, 0.42),
 			"disabled": (not tower.can_upgrade()) or (_gs.gold < tower.get_upgrade_cost()),
 		},
 		{
 			"id": "merge",
 			"pos": Vector2(88, 0),
-			"label": "BİRLEŞ",
+			"label": Loc.t("BİRLEŞ", "MERGE"),
 			"col": Color(0.46, 0.94, 1.0),
 			"disabled": not has_merge,
 		},
@@ -134,6 +135,7 @@ func open_tower_wheel(screen_pos: Vector2, tower: TowerEntity, has_merge: bool) 
 
 	for act in actions:
 		var btn := Button.new()
+		btn.focus_mode = Control.FOCUS_NONE
 		btn.text = act["label"]
 		btn.disabled = bool(act["disabled"])
 		btn.custom_minimum_size = Vector2(86, 40)

@@ -50,6 +50,7 @@ var _sprite: Sprite2D
 var _shadow: Node2D
 var _shader_mat: ShaderMaterial
 var _flash_t: float = 0.0
+var _spawn_t: float = 0.24
 var _walk_t: float = 0.0
 var _anim_phase: float = 0.0
 var _prev_step_sign: float = 1.0
@@ -260,30 +261,45 @@ func _process(delta: float) -> void:
 	var sy := 1.0
 
 	var slow_scale := 1.0 - slow_factor * 0.55
-	var stride_rate := (11.0 if base_speed > 130.0 else 8.6) * slow_scale
-	var walk_fps := (8.8 if base_speed > 135.0 else (5.8 if is_boss else 7.2)) * slow_scale
-	_walk_t += delta * (stride_rate if can_move else 3.0)
+	var stride_rate := (12.0 if base_speed > 130.0 else 9.2) * slow_scale
+	var walk_fps := (9.5 if base_speed > 135.0 else (6.2 if is_boss else 7.8)) * slow_scale
+	_walk_t += delta * (stride_rate if can_move else 3.2)
+
+	if _spawn_t > 0.0:
+		_spawn_t = maxf(0.0, _spawn_t - delta)
+		var sp := 1.0 - (_spawn_t / 0.24)
+		var pop := lerpf(0.28, 1.0, sp) + sin(sp * PI) * 0.16
+		sx *= pop
+		sy *= pop
 
 	if is_flying:
-		_anim_phase += delta * (walk_fps * 1.15)
-		offset_y += sin(_walk_t * 0.72) * 8.5
-		rot += cos(_walk_t * 0.72) * 0.05
+		_anim_phase += delta * (walk_fps * 1.2)
+		var flap := sin(_walk_t * 0.85)
+		offset_y += flap * 10.5
+		rot += cos(_walk_t * 0.85) * 0.07 + clampf(_move_dir.x * 0.06, -0.07, 0.07)
+		sx *= 1.0 - flap * 0.055
+		sy *= 1.0 + flap * 0.065
 	elif can_move:
 		_anim_phase += delta * walk_fps
 		var s := sin(_walk_t)
 		var step_hop := absf(s)
-		offset_y -= step_hop * (5.2 if not is_boss else 3.8)
-		rot += s * (0.055 if not is_boss else 0.032)
+		# Expressive Kingdom Rush walk cycle: snappy stride squash-on-plant + stretch-at-apex + forward lean!
+		offset_y -= step_hop * (8.2 if not is_boss else 5.4)
+		var stride_squash := (1.0 - step_hop) * (0.09 if not is_boss else 0.06)
+		sx *= 1.0 + stride_squash - step_hop * 0.04
+		sy *= 1.0 - stride_squash + step_hop * 0.06
+		rot += s * (0.075 if not is_boss else 0.045) + clampf(_move_dir.x * 0.04, -0.05, 0.05)
 		var cur_sign := 1.0 if s >= 0.0 else -1.0
-		if cur_sign != _prev_step_sign and _vfx_parent != null and randf() < 0.36:
+		if cur_sign != _prev_step_sign and _vfx_parent != null and randf() < (0.55 if is_boss else 0.34):
 			VfxBurst.spawn_dust_puff(_vfx_parent, position + Vector2(0.0, 3.0))
 		_prev_step_sign = cur_sign
 	else:
-		var breath := sin(_walk_t) * 0.035
+		var breath := sin(_walk_t) * 0.045
 		sx *= 1.0 + breath
 		sy *= 1.0 - breath
 		if stun_timer > 0.0:
-			offset_x += sin(Time.get_ticks_msec() * 0.06) * 3.5
+			offset_x += sin(Time.get_ticks_msec() * 0.065) * 4.2
+			rot += sin(Time.get_ticks_msec() * 0.045) * 0.08
 
 	# Select exact Sprite-Sheet Frame (0..3 Walk/Flap, 4..7 Attack Cleave!)
 	if _attack_t > 0.0:
@@ -293,16 +309,20 @@ func _process(delta: float) -> void:
 			_sprite.frame = 4 + clampi(int(p * 4.0), 0, 3)
 		var lunge := 0.0
 		if p < 0.28:
-			lunge = -8.0 * (p / 0.28)
-			sx *= 0.94; sy *= 1.07
+			var wp := p / 0.28
+			lunge = -10.0 * wp
+			sx *= lerpf(1.0, 0.88, wp)
+			sy *= lerpf(1.0, 1.14, wp)
+			rot -= (0.14 if _attack_dir.x >= 0.0 else -0.14) * wp
 		elif p < 0.65:
 			var sp := (p - 0.28) / 0.37
-			lunge = lerpf(-8.0, 18.0, sin(sp * PI * 0.5))
-			sx *= 1.10; sy *= 0.94
+			lunge = lerpf(-10.0, 22.0, sin(sp * PI * 0.5))
+			sx *= 1.16; sy *= 0.88
+			rot += (0.16 if _attack_dir.x >= 0.0 else -0.16) * sin(sp * PI)
 		else:
-			lunge = lerpf(18.0, 0.0, (p - 0.65) / 0.35)
+			lunge = lerpf(22.0, 0.0, (p - 0.65) / 0.35)
 		offset_x += _attack_dir.x * lunge
-		offset_y += _attack_dir.y * lunge * 0.35
+		offset_y += _attack_dir.y * lunge * 0.38
 		if _attack_t <= 0.0:
 			anim_state = AnimState.WALK
 	elif _use_strip:
@@ -518,6 +538,30 @@ func _draw() -> void:
 		draw_circle(Vector2(pip_x, y_top - 6.0), 3.8, Color(1.0, 0.45, 0.14)); pip_x += 9.0
 	if stun_timer > 0.0:
 		draw_circle(Vector2(pip_x, y_top - 6.0), 4.2, Color(1.0, 0.92, 0.22))
+		# Orbiting golden stun stars above head!
+		var st_t := float(Time.get_ticks_msec()) * 0.008
+		for si in 3:
+			var ang := st_t + float(si) * TAU / 3.0
+			var sp := Vector2(cos(ang) * 18.0, y_top - 14.0 + sin(ang) * 5.0)
+			draw_circle(sp, 3.6, Color(1.0, 0.92, 0.24, 0.95))
+			draw_circle(sp, 1.6, Color(1.0, 1.0, 0.85))
+
+	# Live animated status effect overlays (flames, acid bubbles, frost crystals!)
+	var fx_t := float(Time.get_ticks_msec()) * 0.006
+	if burn_timer > 0.0:
+		for fi in 3:
+			var cyc := fmod(fx_t * 0.9 + float(fi) * 0.33, 1.0)
+			var fp := Vector2(sin(fx_t * 1.4 + float(fi) * 2.2) * 14.0, -_sprite_height * 0.25 - cyc * 28.0)
+			draw_circle(fp, (1.0 - cyc) * 4.5, Color(1.0, 0.52, 0.12, (1.0 - cyc) * 0.88))
+	if acid_timer > 0.0:
+		for ai in 2:
+			var cyc := fmod(fx_t * 0.75 + float(ai) * 0.5, 1.0)
+			var ap := Vector2(cos(fx_t + float(ai) * 3.1) * 12.0, -_sprite_height * 0.20 - cyc * 24.0)
+			draw_circle(ap, 2.5 + sin(cyc * PI) * 2.0, Color(0.45, 1.0, 0.24, (1.0 - cyc) * 0.85))
+	if slow_timer > 0.0 and not is_flying:
+		draw_set_transform(Vector2(0.0, 2.0), 0.0, Vector2(1.0, 0.45))
+		draw_arc(Vector2.ZERO, _sprite_height * 0.36, 0.0, TAU, 18, Color(0.48, 0.92, 1.0, 0.72), 2.8, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 class _GroundShadow extends Node2D:
 	var radius_x: float = 20.0

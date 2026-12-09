@@ -203,39 +203,45 @@ func _impact() -> void:
 		"fire_tower":
 			VfxBurst.spawn_fire_explosion(_vfx_parent, impact_pos, _game_state.splash_mult)
 			VfxBurst.spawn_ring(_vfx_parent, impact_pos, splash, Color(1.0, 0.45, 0.12, 0.75), 0.30, 4.0)
-			_camera.add_trauma(0.16)
+			_camera.add_trauma(0.28)
 		"inferno_catapult":
 			VfxBurst.spawn_fire_explosion(_vfx_parent, impact_pos, 1.35 * _game_state.splash_mult)
 			VfxBurst.spawn_ring(_vfx_parent, impact_pos, splash, Color(1.0, 0.38, 0.10, 0.90), 0.38, 6.0)
 			_audio.play("boom", -5.0, 0.06)
-			_camera.add_trauma(0.36)
+			_camera.add_trauma(0.56)
+			_camera.add_kick(Vector2(0.0, 1.0), 18.0)
 		"catapult_tower":
 			VfxBurst.spawn_rock_shatter(_vfx_parent, impact_pos, true)
 			VfxBurst.spawn_fire_explosion(_vfx_parent, impact_pos, 0.85 * _game_state.splash_mult)
 			VfxBurst.spawn_ring(_vfx_parent, impact_pos, splash, Color(0.86, 0.68, 0.42, 0.8), 0.34, 5.0)
 			_audio.play("boom", -7.0, 0.08)
-			_camera.add_trauma(0.28)
+			_camera.add_trauma(0.42)
+			_camera.add_kick(Vector2(0.0, 1.0), 12.0)
 		"plague_catapult":
 			VfxBurst.spawn_rock_shatter(_vfx_parent, impact_pos, true)
 			VfxBurst.spawn_ring(_vfx_parent, impact_pos, splash, Color(0.45, 1.0, 0.24, 0.90), 0.45, 5.5)
 			_spawn_acid_puddle(impact_pos, splash * 0.82)
 			_audio.play("boom", -6.5, 0.08)
-			_camera.add_trauma(0.30)
+			_camera.add_trauma(0.44)
 		"ice_tower", "frost_ballista":
 			VfxBurst.spawn_ring(_vfx_parent, impact_pos, maxf(65.0, splash), Color(0.45, 0.92, 1.0, 0.88), 0.32, 4.5)
 			VfxBurst.spawn_shrapnel(_vfx_parent, impact_pos, Color(0.55, 0.96, 1.0))
 			_audio.play("ice_shot", -9.0, 0.08)
+			if tower_id == "frost_ballista":
+				_camera.add_trauma(0.24)
 		"ballista_tower":
 			VfxBurst.spawn_shrapnel(_vfx_parent, impact_pos, Color(1.0, 0.88, 0.55))
 			_audio.play("hit", -8.0, 0.08)
+			_camera.add_trauma(0.14)
 		"acid_tower":
 			VfxBurst.spawn_ring(_vfx_parent, impact_pos, splash, Color(0.45, 1.0, 0.25, 0.85), 0.45, 4.5)
 			_spawn_acid_puddle(impact_pos, splash * 0.75)
+			_camera.add_trauma(0.16)
 		"acid_inferno":
 			VfxBurst.spawn_fire_explosion(_vfx_parent, impact_pos, 1.05 * _game_state.splash_mult)
 			VfxBurst.spawn_ring(_vfx_parent, impact_pos, splash, Color(0.65, 1.0, 0.22, 0.92), 0.40, 5.0)
 			_spawn_acid_puddle(impact_pos, splash * 0.72)
-			_camera.add_trauma(0.24)
+			_camera.add_trauma(0.38)
 		"arcane_citadel", "rune_tower":
 			VfxBurst.spawn_hit_sparks(_vfx_parent, impact_pos, inf.get("color", Color(1.0, 0.90, 0.32)))
 
