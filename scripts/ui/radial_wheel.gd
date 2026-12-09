@@ -16,6 +16,7 @@ func setup(gs: GameState) -> void:
 	_gs = gs
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	theme = UiTheme.make_root_theme()
 	visible = false
 
 	_ring_root = Control.new()
@@ -105,28 +106,28 @@ func open_tower_wheel(screen_pos: Vector2, tower: TowerEntity, has_merge: bool) 
 	var actions: Array[Dictionary] = [
 		{
 			"id": "upgrade",
-			"pos": Vector2(0, -82),
+			"pos": Vector2(0, -86),
 			"label": ("▲ %dg" % tower.get_upgrade_cost()) if tower.can_upgrade() else Loc.t("MAKS", "MAX"),
 			"col": Color(0.45, 0.96, 0.42),
 			"disabled": (not tower.can_upgrade()) or (_gs.gold < tower.get_upgrade_cost()),
 		},
 		{
 			"id": "merge",
-			"pos": Vector2(88, 0),
+			"pos": Vector2(98, 0),
 			"label": Loc.t("BİRLEŞ", "MERGE"),
 			"col": Color(0.46, 0.94, 1.0),
 			"disabled": not has_merge,
 		},
 		{
 			"id": "sell",
-			"pos": Vector2(0, 78),
+			"pos": Vector2(0, 82),
 			"label": "+%dg" % tower.get_sell_value(),
 			"col": Color(1.0, 0.42, 0.34),
 			"disabled": false,
 		},
 		{
 			"id": "target",
-			"pos": Vector2(-88, 0),
+			"pos": Vector2(-98, 0),
 			"label": tower.get_target_mode_label(),
 			"col": Color(0.60, 0.80, 1.0),
 			"disabled": tower.tower_id == "rune_tower",
@@ -138,9 +139,9 @@ func open_tower_wheel(screen_pos: Vector2, tower: TowerEntity, has_merge: bool) 
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.text = act["label"]
 		btn.disabled = bool(act["disabled"])
-		btn.custom_minimum_size = Vector2(86, 40)
-		btn.size = Vector2(86, 40)
-		btn.position = act["pos"] - Vector2(43, 20)
+		btn.custom_minimum_size = Vector2(104, 42)
+		btn.size = Vector2(104, 42)
+		btn.position = act["pos"] - Vector2(52, 21)
 		var aid: String = act["id"]
 		var v := "emerald" if aid == "upgrade" else ("sapphire" if aid == "merge" else ("crimson" if aid == "sell" else "bronze"))
 		UiTheme.style_button(btn, v, 12)

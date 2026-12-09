@@ -228,7 +228,8 @@ static func spawn_popup(parent: Node, pos: Vector2, text_str: String, col: Color
 	if lbl == null:
 		lbl = Label.new()
 		lbl.z_index = 120
-		lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.05, 0.08, 0.95))
+		lbl.add_theme_font_override("font", UiTheme.font_display())
+		lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.05, 0.08, 0.96))
 		lbl.add_theme_constant_override("outline_size", 5)
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 

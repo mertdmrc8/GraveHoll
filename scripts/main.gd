@@ -1372,7 +1372,7 @@ class _PortalWavePreview extends Node2D:
 	func _draw() -> void:
 		if not visible or positions.is_empty():
 			return
-		var font := ThemeDB.fallback_font
+		var font := UiTheme.font_display()
 		var bob := sin(_t * 4.2) * 5.0
 		var ring_col := Color(1.0, 0.28, 0.22) if is_boss_wave else Color(1.0, 0.84, 0.26)
 
@@ -1480,7 +1480,7 @@ class _PlacementPreview extends Node2D:
 		queue_redraw()
 
 	func _draw() -> void:
-		var font := ThemeDB.fallback_font
+		var font := UiTheme.font_display()
 		if drag_tether_from != Vector2.INF and drag_tether_to != Vector2.INF:
 			draw_line(drag_tether_from, drag_tether_to, Color(drag_tether_col.r, drag_tether_col.g, drag_tether_col.b, 0.45), 7.0, true)
 			draw_line(drag_tether_from, drag_tether_to, drag_tether_col, 2.8, true)

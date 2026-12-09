@@ -17,28 +17,52 @@ const COL_EMERALD := Color(0.56, 0.92, 0.56)
 const COL_SAPPHIRE := Color(0.52, 0.88, 1.0)
 
 static var _tex_cache: Dictionary = {}
-static var _font_display: SystemFont = null
-static var _font_body: SystemFont = null
+static var _font_display: Font = null
+static var _font_body: Font = null
+static var _font_symbols: FontFile = null
 
 static func _tex(path: String) -> Texture2D:
 	if not _tex_cache.has(path):
 		_tex_cache[path] = load(path)
 	return _tex_cache[path]
 
+static func _get_symbols_font() -> FontFile:
+	if _font_symbols == null and ResourceLoader.exists("res://assets/fonts/symbols_fallback.ttf"):
+		_font_symbols = load("res://assets/fonts/symbols_fallback.ttf") as FontFile
+	return _font_symbols
+
 static func font_display() -> Font:
 	if _font_display == null:
-		_font_display = SystemFont.new()
-		_font_display.font_names = PackedStringArray(["Palatino Linotype", "Georgia", "Cambria", "Times New Roman", "serif"])
-		_font_display.font_weight = 700
-		_font_display.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+		if ResourceLoader.exists("res://assets/fonts/medieval_display.ttf"):
+			var base: FontFile = load("res://assets/fonts/medieval_display.ttf") as FontFile
+			var fv := FontVariation.new()
+			fv.base_font = base
+			var sym := _get_symbols_font()
+			if sym != null:
+				base.fallbacks = [sym]
+			_font_display = fv
+		else:
+			var sf := SystemFont.new()
+			sf.font_names = PackedStringArray(["Palatino Linotype", "Georgia", "Cambria", "serif"])
+			sf.font_weight = 700
+			_font_display = sf
 	return _font_display
 
 static func font_body() -> Font:
 	if _font_body == null:
-		_font_body = SystemFont.new()
-		_font_body.font_names = PackedStringArray(["Georgia", "Palatino Linotype", "Cambria", "Segoe UI", "sans-serif"])
-		_font_body.font_weight = 600
-		_font_body.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+		if ResourceLoader.exists("res://assets/fonts/medieval_body.ttf"):
+			var base: FontFile = load("res://assets/fonts/medieval_body.ttf") as FontFile
+			var fv := FontVariation.new()
+			fv.base_font = base
+			var sym := _get_symbols_font()
+			if sym != null:
+				base.fallbacks = [sym]
+			_font_body = fv
+		else:
+			var sf := SystemFont.new()
+			sf.font_names = PackedStringArray(["Palatino Linotype", "Georgia", "Cambria", "serif"])
+			sf.font_weight = 600
+			_font_body = sf
 	return _font_body
 
 static func style_label(lbl: Label, size: int = 16, col: Color = COL_PARCHMENT, is_title: bool = false, outline_sz: int = 3) -> void:
@@ -214,6 +238,15 @@ static func make_root_theme() -> Theme:
 	th.set_stylebox("grabber_area_highlight", "HSlider", sb_fill)
 	th.set_stylebox("background", "ProgressBar", sb_track)
 	th.set_stylebox("fill", "ProgressBar", sb_fill)
+	th.set_font("font", "Label", font_body())
+	th.set_font("font", "Button", font_display())
+	th.set_font("font", "CheckButton", font_body())
+	th.set_font("font", "ProgressBar", font_display())
 	th.set_color("font_color", "Label", COL_PARCHMENT)
 	th.set_color("font_color", "CheckButton", COL_PARCHMENT)
+	th.set_color("font_hover_color", "CheckButton", COL_GOLD)
+	th.set_color("font_pressed_color", "CheckButton", COL_GOLD)
+	th.set_color("font_hover_pressed_color", "CheckButton", COL_GOLD)
+	th.set_color("font_outline_color", "CheckButton", COL_OUTLINE)
+	th.set_constant("outline_size", "CheckButton", 2)
 	return th

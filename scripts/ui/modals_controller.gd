@@ -64,6 +64,7 @@ func setup(save_mgr: SaveManager, audio: AudioManager, cam: CameraFeel, updater:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	theme = UiTheme.make_root_theme()
 
 	_build_skill_tree()
 	_build_bestiary()
@@ -231,18 +232,18 @@ func _build_skill_tree() -> void:
 	var ttl := Label.new()
 	ttl.text = Loc.t("YETENEK AĞACI — KALICI YILDIZ YÜKSELTMELERİ", "SKILL TREE — PERMANENT STAR UPGRADES")
 	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ttl.add_theme_font_size_override("font_size", 26)
-	ttl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.30))
+	ttl.clip_text = true
+	ttl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiTheme.style_label(ttl, 24, UiTheme.COL_GOLD, true, 3)
 	hdr.add_child(ttl)
 
 	_skill_stars_lbl = Label.new()
-	_skill_stars_lbl.add_theme_font_size_override("font_size", 22)
-	_skill_stars_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.25))
+	UiTheme.style_label(_skill_stars_lbl, 20, UiTheme.COL_GOLD, true, 3)
 	hdr.add_child(_skill_stars_lbl)
 
 	var reset_b := Button.new()
 	reset_b.text = Loc.t("SIFIRLA", "RESET")
-	reset_b.custom_minimum_size = Vector2(100, 40)
+	reset_b.custom_minimum_size = Vector2(114, 42)
 	_style_btn(reset_b, Color(0.32, 0.22, 0.14), Color(0.48, 0.32, 0.18), Color(1.0, 0.72, 0.30), 14)
 	reset_b.pressed.connect(func():
 		_save.reset_skills()
@@ -253,7 +254,7 @@ func _build_skill_tree() -> void:
 
 	var cls := Button.new()
 	cls.text = Loc.t("KAPAT", "CLOSE")
-	cls.custom_minimum_size = Vector2(100, 40)
+	cls.custom_minimum_size = Vector2(108, 42)
 	_style_btn(cls, Color(0.50, 0.16, 0.14), Color(0.70, 0.22, 0.18), Color(1.0, 0.55, 0.40), 14)
 	cls.pressed.connect(close_all)
 	hdr.add_child(cls)
@@ -281,7 +282,7 @@ func _refresh_skill_tree() -> void:
 
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.custom_minimum_size = Vector2(540, 108)
+		card.custom_minimum_size = Vector2(510, 108)
 		card.add_theme_stylebox_override("panel", _make_style(
 			Color(0.13, 0.20, 0.12, 0.96) if owned else Color(0.12, 0.12, 0.15, 0.95),
 			Color(0.48, 0.96, 0.44) if owned else (Color(1.0, 0.84, 0.28) if can_buy else Color(0.35, 0.35, 0.42)),
@@ -300,19 +301,18 @@ func _refresh_skill_tree() -> void:
 
 		var n_lbl := Label.new()
 		n_lbl.text = "[%s]  %s" % [Loc.tr_str(sk["branch"]), Loc.tr_str(sk["name"])]
-		n_lbl.add_theme_font_size_override("font_size", 17)
-		n_lbl.add_theme_color_override("font_color", Color(0.55, 1.0, 0.50) if owned else Color(1.0, 0.90, 0.45))
+		n_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiTheme.style_label(n_lbl, 16, UiTheme.COL_EMERALD if owned else UiTheme.COL_GOLD, true, 2)
 		tv.add_child(n_lbl)
 
 		var d_lbl := Label.new()
 		d_lbl.text = Loc.tr_str(sk["desc"])
 		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d_lbl.add_theme_font_size_override("font_size", 14)
-		d_lbl.add_theme_color_override("font_color", Color(0.90, 0.88, 0.82))
+		UiTheme.style_label(d_lbl, 13, UiTheme.COL_PARCHMENT, false, 2)
 		tv.add_child(d_lbl)
 
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(130, 48)
+		btn.custom_minimum_size = Vector2(138, 48)
 		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if owned:
 			btn.text = Loc.t("AÇILDI ✓", "UNLOCKED ✓")
@@ -359,13 +359,14 @@ func _build_bestiary() -> void:
 	var ttl := Label.new()
 	ttl.text = Loc.t("DÜŞMAN ANSİKLOPEDİSİ — %d DÜŞMAN TÜRÜ & KARŞI TAKTİKLER", "ENEMY BESTIARY — %d ENEMIES & COUNTERS") % GameData.ENEMIES.size()
 	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ttl.add_theme_font_size_override("font_size", 26)
-	ttl.add_theme_color_override("font_color", Color(1.0, 0.74, 0.34))
+	ttl.clip_text = true
+	ttl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiTheme.style_label(ttl, 23, UiTheme.COL_GOLD, true, 3)
 	hdr.add_child(ttl)
 
 	var cls := Button.new()
 	cls.text = Loc.t("KAPAT [B]", "CLOSE [B]")
-	cls.custom_minimum_size = Vector2(120, 40)
+	cls.custom_minimum_size = Vector2(130, 42)
 	_style_btn(cls, Color(0.50, 0.16, 0.14), Color(0.70, 0.22, 0.18), Color(1.0, 0.55, 0.40), 14)
 	cls.pressed.connect(close_all)
 	hdr.add_child(cls)
@@ -387,7 +388,7 @@ func _build_bestiary() -> void:
 		var is_fly: bool = bool(ec["flying"])
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.custom_minimum_size = Vector2(400, 112)
+		card.custom_minimum_size = Vector2(360, 114)
 		card.add_theme_stylebox_override("panel", _make_style(
 			Color(0.20, 0.10, 0.10, 0.96) if is_boss else Color(0.13, 0.13, 0.16, 0.96),
 			Color(1.0, 0.34, 0.26) if is_boss else (Color(0.45, 0.82, 1.0) if is_fly else Color(0.44, 0.42, 0.38)),
@@ -402,7 +403,7 @@ func _build_bestiary() -> void:
 		var ic := TextureRect.new()
 		ic.texture = _get_icon(ec["sprite"])
 		ic.modulate = ec["tint"]
-		ic.custom_minimum_size = Vector2(72, 86)
+		ic.custom_minimum_size = Vector2(68, 82)
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		h.add_child(ic)
@@ -412,26 +413,28 @@ func _build_bestiary() -> void:
 		iv.alignment = BoxContainer.ALIGNMENT_CENTER
 		h.add_child(iv)
 
-		var tag := " [BOSS]" if is_boss else (" [UÇAN]" if is_fly else "")
+		var tag := " [BOSS]" if is_boss else (Loc.t(" [UÇAN]", " [AIR]") if is_fly else "")
 		var nl := Label.new()
-		nl.text = ec["name"] + tag
-		nl.add_theme_font_size_override("font_size", 16)
-		nl.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35) if is_boss else Color(1.0, 0.92, 0.65))
+		nl.text = Loc.tr_str(ec["name"]) + tag
+		nl.clip_text = true
+		nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		UiTheme.style_label(nl, 15, UiTheme.COL_CRIMSON if is_boss else UiTheme.COL_GOLD, true, 2)
 		iv.add_child(nl)
 
 		var sl := Label.new()
-		sl.text = "Can: %d  |  Zırh: %%%d  |  Hız: %d  |  +%dg" % [
-			int(ec["hp"]), int(round(float(ec["armor"]) * 100.0)), int(ec["speed"]), int(ec["gold"])
+		sl.text = "%s: %d | %s: %%%d | %s: %d | +%dg" % [
+			Loc.t("Can", "HP"), int(ec["hp"]),
+			Loc.t("Zırh", "Arm"), int(round(float(ec["armor"]) * 100.0)),
+			Loc.t("Hız", "Spd"), int(ec["speed"]), int(ec["gold"])
 		]
-		sl.add_theme_font_size_override("font_size", 12)
-		sl.add_theme_color_override("font_color", Color(0.86, 0.86, 0.82))
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiTheme.style_label(sl, 12, UiTheme.COL_PARCHMENT, false, 2)
 		iv.add_child(sl)
 
 		var cl := Label.new()
-		cl.text = "Karşı: " + str(ec.get("counter", "Genel"))
+		cl.text = Loc.t("Karşı: ", "Counter: ") + str(ec.get("counter", "Genel"))
 		cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		cl.add_theme_font_size_override("font_size", 12)
-		cl.add_theme_color_override("font_color", Color(0.55, 0.95, 0.72))
+		UiTheme.style_label(cl, 12, UiTheme.COL_EMERALD, false, 2)
 		iv.add_child(cl)
 
 # ==============================================================================
@@ -462,15 +465,16 @@ func _build_help_modal() -> void:
 	v.add_child(hdr)
 
 	var ttl := Label.new()
-	ttl.text = "YARDIM & OYUN REHBERİ — GRAVEHOLL: KALE SAVUNMASI"
+	ttl.text = Loc.t("YARDIM & OYUN REHBERİ — GRAVEHOLL: KALE SAVUNMASI", "HELP & GAME GUIDE — GRAVEHOLL: CASTLE DEFENSE")
 	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ttl.add_theme_font_size_override("font_size", 26)
-	ttl.add_theme_color_override("font_color", Color(0.46, 0.98, 0.88))
+	ttl.clip_text = true
+	ttl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiTheme.style_label(ttl, 23, UiTheme.COL_SAPPHIRE, true, 3)
 	hdr.add_child(ttl)
 
 	var cls := Button.new()
-	cls.text = "KAPAT [H]"
-	cls.custom_minimum_size = Vector2(120, 40)
+	cls.text = Loc.t("KAPAT [H]", "CLOSE [H]")
+	cls.custom_minimum_size = Vector2(130, 42)
 	_style_btn(cls, Color(0.50, 0.16, 0.14), Color(0.70, 0.22, 0.18), Color(1.0, 0.55, 0.40), 14)
 	cls.pressed.connect(close_all)
 	hdr.add_child(cls)
@@ -519,16 +523,15 @@ func _build_help_modal() -> void:
 
 		var st := Label.new()
 		st.text = sec["title"]
-		st.add_theme_font_size_override("font_size", 17)
-		st.add_theme_color_override("font_color", sc_col)
+		st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiTheme.style_label(st, 15, sc_col, true, 2)
 		sv.add_child(st)
 
 		var sb := Label.new()
 		sb.text = sec["body"]
 		sb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		sb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		sb.add_theme_font_size_override("font_size", 14)
-		sb.add_theme_color_override("font_color", Color(0.92, 0.91, 0.87))
+		UiTheme.style_label(sb, 13, UiTheme.COL_PARCHMENT, false, 2)
 		sv.add_child(sb)
 
 # ==============================================================================
@@ -557,24 +560,21 @@ func _build_update_modal() -> void:
 	p.add_child(v)
 
 	var ttl := Label.new()
-	ttl.text = "GÜNCELLEME MERKEZİ"
+	ttl.text = Loc.t("GÜNCELLEME MERKEZİ", "UPDATE CENTER")
 	ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ttl.add_theme_font_size_override("font_size", 28)
-	ttl.add_theme_color_override("font_color", Color(0.46, 0.94, 1.0))
+	UiTheme.style_label(ttl, 26, UiTheme.COL_SAPPHIRE, true, 3)
 	v.add_child(ttl)
 
 	_upd_ver_lbl = Label.new()
 	_upd_ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_upd_ver_lbl.add_theme_font_size_override("font_size", 14)
-	_upd_ver_lbl.add_theme_color_override("font_color", Color(0.74, 0.82, 0.88))
+	UiTheme.style_label(_upd_ver_lbl, 14, UiTheme.COL_PARCHMENT_DIM, false, 2)
 	v.add_child(_upd_ver_lbl)
 
 	_upd_status_lbl = Label.new()
-	_upd_status_lbl.text = "GitHub kontrol ediliyor..."
+	_upd_status_lbl.text = Loc.t("GitHub kontrol ediliyor...", "Checking GitHub...")
 	_upd_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_upd_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_upd_status_lbl.add_theme_font_size_override("font_size", 19)
-	_upd_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
+	UiTheme.style_label(_upd_status_lbl, 18, UiTheme.COL_GOLD, true, 2)
 	v.add_child(_upd_status_lbl)
 
 	var notes_panel := PanelContainer.new()
@@ -585,8 +585,7 @@ func _build_update_modal() -> void:
 	_upd_notes_lbl = Label.new()
 	_upd_notes_lbl.text = ""
 	_upd_notes_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_upd_notes_lbl.add_theme_font_size_override("font_size", 14)
-	_upd_notes_lbl.add_theme_color_override("font_color", Color(0.88, 0.90, 0.86))
+	UiTheme.style_label(_upd_notes_lbl, 13, UiTheme.COL_PARCHMENT, false, 2)
 	notes_panel.add_child(_upd_notes_lbl)
 
 	_upd_bar = ProgressBar.new()
@@ -718,15 +717,16 @@ func _build_achievements() -> void:
 	v.add_child(hdr)
 
 	var ttl := Label.new()
-	ttl.text = "BAŞARIMLAR & ÖZEL GÖREVLER (+YILDIZ ÖDÜLLÜ)"
+	ttl.text = Loc.t("BAŞARIMLAR & ÖZEL GÖREVLER (+YILDIZ ÖDÜLLÜ)", "ACHIEVEMENTS & FEATS (+STAR REWARDS)")
 	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ttl.add_theme_font_size_override("font_size", 26)
-	ttl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.30))
+	ttl.clip_text = true
+	ttl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiTheme.style_label(ttl, 23, UiTheme.COL_GOLD, true, 3)
 	hdr.add_child(ttl)
 
 	var cls := Button.new()
-	cls.text = "KAPAT"
-	cls.custom_minimum_size = Vector2(100, 40)
+	cls.text = Loc.t("KAPAT", "CLOSE")
+	cls.custom_minimum_size = Vector2(114, 42)
 	_style_btn(cls, Color(0.50, 0.16, 0.14), Color(0.70, 0.22, 0.18), Color(1.0, 0.55, 0.40), 14)
 	cls.pressed.connect(close_all)
 	hdr.add_child(cls)
@@ -749,7 +749,7 @@ func _refresh_achievements() -> void:
 		var done: bool = bool(_save.unlocked_achievements.get(ach["id"], false))
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.custom_minimum_size = Vector2(500, 96)
+		card.custom_minimum_size = Vector2(460, 96)
 		card.add_theme_stylebox_override("panel", _make_style(
 			Color(0.15, 0.20, 0.12, 0.96) if done else Color(0.12, 0.12, 0.15, 0.92),
 			Color(1.0, 0.86, 0.28) if done else Color(0.35, 0.35, 0.40), 2, 12
@@ -761,15 +761,15 @@ func _refresh_achievements() -> void:
 		card.add_child(iv)
 
 		var tl := Label.new()
-		tl.text = ("%s  %s  (+%d ★)" % ["🏆" if done else "🔒", Loc.tr_str(ach["title"]), int(ach["bonus_stars"])])
-		tl.add_theme_font_size_override("font_size", 17)
-		tl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.34) if done else Color(0.72, 0.72, 0.78))
+		tl.text = ("%s  %s  (+%d ★)" % ["★" if done else "✦", Loc.tr_str(ach["title"]), int(ach["bonus_stars"])])
+		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiTheme.style_label(tl, 16, UiTheme.COL_GOLD if done else UiTheme.COL_PARCHMENT_DIM, true, 2)
 		iv.add_child(tl)
 
 		var dl := Label.new()
 		dl.text = Loc.tr_str(ach["desc"])
-		dl.add_theme_font_size_override("font_size", 14)
-		dl.add_theme_color_override("font_color", Color(0.88, 0.88, 0.84) if done else Color(0.62, 0.62, 0.68))
+		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiTheme.style_label(dl, 13, UiTheme.COL_PARCHMENT if done else UiTheme.COL_PARCHMENT_DIM, false, 2)
 		iv.add_child(dl)
 
 func _build_toast() -> void:
@@ -778,10 +778,10 @@ func _build_toast() -> void:
 	_toast_panel.anchor_right = 0.5
 	_toast_panel.anchor_top = 0.0
 	_toast_panel.anchor_bottom = 0.0
-	_toast_panel.offset_left = -260
-	_toast_panel.offset_right = 260
-	_toast_panel.offset_top = 74
-	_toast_panel.offset_bottom = 144
+	_toast_panel.offset_left = -310
+	_toast_panel.offset_right = 310
+	_toast_panel.offset_top = 84
+	_toast_panel.offset_bottom = 162
 	_toast_panel.visible = false
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.add_theme_stylebox_override("panel", _make_style(Color(0.15, 0.12, 0.05, 0.96), Color(1.0, 0.86, 0.24), 3, 14))
@@ -793,14 +793,14 @@ func _build_toast() -> void:
 
 	_toast_title = Label.new()
 	_toast_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_title.add_theme_font_size_override("font_size", 18)
-	_toast_title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.32))
+	_toast_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiTheme.style_label(_toast_title, 17, UiTheme.COL_GOLD, true, 3)
 	tv.add_child(_toast_title)
 
 	_toast_desc = Label.new()
 	_toast_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_desc.add_theme_font_size_override("font_size", 14)
-	_toast_desc.add_theme_color_override("font_color", Color(0.95, 0.94, 0.88))
+	_toast_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiTheme.style_label(_toast_desc, 13, UiTheme.COL_PARCHMENT, false, 2)
 	tv.add_child(_toast_desc)
 
 func _show_toast(title_txt: String, desc_txt: String, border_col: Color) -> void:
@@ -842,7 +842,7 @@ func _build_pause_settings() -> void:
 	_pause_overlay.add_child(c)
 
 	var p := PanelContainer.new()
-	p.custom_minimum_size = Vector2(620, 640)
+	p.custom_minimum_size = Vector2(650, 660)
 	p.add_theme_stylebox_override("panel", _make_style(Color(0.10, 0.10, 0.12, 0.97), Color(0.92, 0.76, 0.30), 3, 18))
 	c.add_child(p)
 
@@ -998,8 +998,8 @@ func _add_slider_row(parent: VBoxContainer, label_txt: String, mn: float, mx: fl
 	parent.add_child(h)
 	var l := Label.new()
 	l.text = label_txt
-	l.custom_minimum_size = Vector2(150, 0)
-	l.add_theme_font_size_override("font_size", 16)
+	l.custom_minimum_size = Vector2(165, 0)
+	UiTheme.style_label(l, 15, UiTheme.COL_PARCHMENT, true, 2)
 	h.add_child(l)
 	var sl := HSlider.new()
 	sl.min_value = mn; sl.max_value = mx; sl.step = step; sl.value = val
