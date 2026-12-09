@@ -32,9 +32,9 @@ func _make_round_style(bg: Color, border: Color, bw: int = 2) -> StyleBoxFlat:
 	st.bg_color = bg
 	st.border_color = border
 	st.set_border_width_all(bw)
-	st.set_corner_radius_all(28)
-	st.shadow_color = Color(0, 0, 0, 0.55)
-	st.shadow_size = 5
+	st.set_corner_radius_all(30)
+	st.shadow_color = Color(0.04, 0.02, 0.01, 0.72)
+	st.shadow_size = 7
 	return st
 
 func open_build_wheel(screen_pos: Vector2, pad_idx: int) -> void:
@@ -61,8 +61,8 @@ func open_build_wheel(screen_pos: Vector2, pad_idx: int) -> void:
 		btn.position = pos - Vector2(29, 29)
 		btn.tooltip_text = "%s (%dg) — %s" % [cfg["name"], cost, cfg["role"]]
 		var affordable := _gs.gold >= cost
-		var st_n := _make_round_style(Color(0.11, 0.10, 0.09, 0.95), col if affordable else Color(0.55, 0.25, 0.25), 2)
-		var st_h := _make_round_style(col.darkened(0.45), Color(1.0, 0.92, 0.36), 3)
+		var st_n := _make_round_style(Color(0.15, 0.11, 0.09, 0.96), Color(0.86, 0.68, 0.30) if affordable else Color(0.55, 0.25, 0.22), 3)
+		var st_h := _make_round_style(Color(0.28, 0.20, 0.14, 0.98), Color(1.0, 0.88, 0.36), 3)
 		btn.add_theme_stylebox_override("normal", st_n)
 		btn.add_theme_stylebox_override("hover", st_h)
 		btn.add_theme_stylebox_override("pressed", st_h)
@@ -81,8 +81,7 @@ func open_build_wheel(screen_pos: Vector2, pad_idx: int) -> void:
 		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 		cl.offset_top = -17
-		cl.add_theme_font_size_override("font_size", 11)
-		cl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.30) if affordable else Color(1.0, 0.35, 0.30))
+		UiTheme.style_label(cl, 11, UiTheme.COL_GOLD if affordable else UiTheme.COL_CRIMSON, true, 2)
 		cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(cl)
 
@@ -137,16 +136,12 @@ func open_tower_wheel(screen_pos: Vector2, tower: TowerEntity, has_merge: bool) 
 		var btn := Button.new()
 		btn.text = act["label"]
 		btn.disabled = bool(act["disabled"])
-		btn.custom_minimum_size = Vector2(78, 36)
-		btn.size = Vector2(78, 36)
-		btn.position = act["pos"] - Vector2(39, 18)
-		var col: Color = act["col"]
-		btn.add_theme_stylebox_override("normal", _make_round_style(col.darkened(0.68), col, 2))
-		btn.add_theme_stylebox_override("hover", _make_round_style(col.darkened(0.45), Color(1.0, 0.94, 0.40), 3))
-		btn.add_theme_stylebox_override("disabled", _make_round_style(Color(0.14, 0.14, 0.16, 0.72), Color(0.35, 0.35, 0.40), 1))
-		btn.add_theme_font_size_override("font_size", 12)
-		btn.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90))
+		btn.custom_minimum_size = Vector2(86, 40)
+		btn.size = Vector2(86, 40)
+		btn.position = act["pos"] - Vector2(43, 20)
 		var aid: String = act["id"]
+		var v := "emerald" if aid == "upgrade" else ("sapphire" if aid == "merge" else ("crimson" if aid == "sell" else "bronze"))
+		UiTheme.style_button(btn, v, 12)
 		btn.pressed.connect(func():
 			action_picked.emit(aid)
 			if aid != "target":

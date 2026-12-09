@@ -80,27 +80,29 @@ func _get_icon(path: String) -> Texture2D:
 		_icon_cache[path] = load(path)
 	return _icon_cache[path]
 
-func _make_style(bg: Color, border: Color, bw: int = 2, radius: int = 12) -> StyleBoxFlat:
-	var st := StyleBoxFlat.new()
-	st.bg_color = bg
-	st.border_color = border
-	st.set_border_width_all(bw)
-	st.set_corner_radius_all(radius)
-	st.content_margin_left = 12
-	st.content_margin_right = 12
-	st.content_margin_top = 8
-	st.content_margin_bottom = 8
-	st.shadow_color = Color(0, 0, 0, 0.5)
-	st.shadow_size = 6
-	return st
+func _make_style(bg: Color, border: Color, bw: int = 2, radius: int = 12) -> StyleBox:
+	if bw >= 3 or radius >= 16:
+		return UiTheme.panel_wood(false, Color.WHITE, 28, 22)
+	var tint := Color.WHITE
+	if bg.g > bg.r + 0.04 and bg.g > bg.b + 0.04:
+		tint = Color(0.86, 1.04, 0.86)
+	elif border.r > 0.85 and border.g > 0.72 and border.b < 0.40:
+		tint = Color(1.06, 1.00, 0.88)
+	return UiTheme.panel_stone(true, tint, 14, 10)
 
-func _style_btn(btn: Button, bg: Color, hover: Color, border: Color, fs: int = 15) -> void:
-	btn.add_theme_stylebox_override("normal", _make_style(bg, border, 2, 8))
-	btn.add_theme_stylebox_override("hover", _make_style(hover, border.lightened(0.2), 2, 8))
-	btn.add_theme_stylebox_override("pressed", _make_style(bg.darkened(0.2), Color(1.0, 0.88, 0.35), 2, 8))
-	btn.add_theme_stylebox_override("disabled", _make_style(Color(0.14, 0.14, 0.16, 0.72), Color(0.32, 0.32, 0.36), 2, 8))
-	btn.add_theme_font_size_override("font_size", fs)
-	btn.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90))
+func _style_btn(btn: Button, bg: Color, _hover: Color, _border: Color, fs: int = 15) -> void:
+	var variant := "bronze"
+	if bg.r > bg.g + 0.16 and bg.r > bg.b + 0.16:
+		variant = "crimson"
+	elif bg.g > bg.r + 0.08 and bg.g > bg.b + 0.08:
+		variant = "emerald"
+	elif bg.b > bg.r + 0.10:
+		variant = "sapphire"
+	elif bg.r > 0.36 and bg.g > 0.26 and bg.b < 0.18:
+		variant = "gold"
+	elif bg.r < 0.24 and bg.g < 0.24 and bg.b < 0.26:
+		variant = "stone"
+	UiTheme.style_button(btn, variant, fs)
 
 func is_any_open() -> bool:
 	return _skill_overlay.visible or _bestiary_overlay.visible or _ach_overlay.visible or _pause_overlay.visible or _help_overlay.visible or _update_overlay.visible

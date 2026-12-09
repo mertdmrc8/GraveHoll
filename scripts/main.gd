@@ -1051,7 +1051,17 @@ func _run_visual_verification_capture() -> void:
 	for _i in 28: await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(out_dir + "/21_r3_5_frostcitadel.png")
 
-	# Shot 24: v1.0.2 FULL VISUAL OVERHAUL — New Unified Towers + Medieval Gold/Iron HUD + Animated Road Chevrons + Early-Call Skull + Illustrated Wave Card!
+	# Shot 26: v1.0.3 UNIFIED MEDIEVAL UI — Main Menu (Carved Oak + Royal Parchment Ribbon + Forged Bronze Buttons)
+	_hud.show_main_menu(true)
+	for _i in 10: await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out_dir + "/26_v103_main_menu.png")
+
+	# Shot 27: v1.0.3 UNIFIED MEDIEVAL UI — Campaign Region Selection
+	_hud.show_campaign_map(true)
+	for _i in 10: await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out_dir + "/27_v103_campaign_map.png")
+
+	# Shot 24: v1.0.3 FULL MEDIEVAL HUD OVERHAUL — Floating Stone/Oak Clusters + Spell Icons + Parchment Wave Scroll + Unified 9 Towers!
 	_on_level_selected(0, 3) # 1-4 Three-Lane Crossroads!
 	_state.current_wave = 2
 	_early_call_timer = 11.5
@@ -1064,7 +1074,8 @@ func _run_visual_verification_capture() -> void:
 	_try_build_tower(6, "lightning_tower")
 	_try_build_tower(7, "ice_tower")
 	_select_tower(_pad_towers[1])
-	for _i in 22: await get_tree().process_frame
+	_hud.announce_wave(1, "Ork Öncüleri")
+	for _i in 18: await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(out_dir + "/24_v102_hud_chevrons_earlycall.png")
 
 	# Shot 25: v1.0.2 COMBAT WEAPONS & SHADERS — Volcano Citadel + Mid-Air Weapon Trails + Muzzle Flash + Shielded Boss GPU Outline + Gate Embers!
