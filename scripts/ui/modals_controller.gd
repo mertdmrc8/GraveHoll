@@ -490,7 +490,7 @@ func _build_help_modal() -> void:
 		{
 			"title": "1. SÜRÜKLE-BIRAK & EVRENSEL BİRLEŞTİRME (MERGE)",
 			"col": Color(0.45, 0.94, 1.0),
-			"body": "• BOŞ PEDE SÜRÜKLE: Kuleyi ücretsiz taşı.\n• AYNI KULEYE SÜRÜKLE: Ücretsiz Üst Seviye! (Svy 3 + 3 → SVY 4 EFSANEVİ!)\n• 8 ÖZEL HİBRİT ÇİFTİ: İki uyumlu kuleyi sürükle → Eşsiz Hibrit Kule doğar ve [M] Tarif Kitabında kalıcı olarak açılır!\n• DİĞER TÜM ÇİFTLER: Herhangi iki farklı kuleyi sürükle → EVRENSEL ELEMENTAL FÜZYON! (Hedef kule diğerinin elementini ve gücünü emer: Alevli, Buzul, Yıldırımlı, Asitli, Delici, Kuşatma, Sarsıcı, Rünlü!)\n• SHIFT + SÜRÜKLE: İki kulenin yerini değiştirmek için Shift basılı tut."
+			"body": "• BOŞ PEDE SÜRÜKLE: Kuleyi ücretsiz taşı (sadece dalgalar arasında — dalga aktifken kule yeri değiştirilemez!).\n• AYNI KULEYE SÜRÜKLE: Ücretsiz Üst Seviye! (Svy 3 + 3 → SVY 4 EFSANEVİ!)\n• 8 ÖZEL HİBRİT ÇİFTİ: İki uyumlu kuleyi sürükle → Eşsiz Hibrit Kule doğar ve [M] Tarif Kitabında kalıcı olarak açılır!\n• DİĞER TÜM ÇİFTLER: Herhangi iki farklı kuleyi sürükle → EVRENSEL ELEMENTAL FÜZYON! (Hedef kule diğerinin elementini ve gücünü emer: Alevli, Buzul, Yıldırımlı, Asitli, Delici, Kuşatma, Sarsıcı, Rünlü!)\n• SHIFT + SÜRÜKLE: Dalgalar arasında iki kulenin yerini değiştir."
 		},
 		{
 			"title": "2. KONTROLLER, TUZAKLAR & KAMERA",

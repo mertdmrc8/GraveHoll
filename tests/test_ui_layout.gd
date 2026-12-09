@@ -150,6 +150,28 @@ func _initialize() -> void:
 			failed += _audit_tree(hud._root, screen, prefix + " RecipeBook")
 			hud.toggle_recipe_book()
 
+			# Screen 4B: Icon-Rich Victory Showcase + MVP Tower Portrait
+			gs.current_wave = gs.level_waves_total
+			gs.enemies_killed = 162
+			gs.max_kill_streak = 23
+			gs.perfect_waves = 10
+			gs.combos_triggered = 119
+			gs.total_gold_earned = 2946
+			hud.show_end_screen(true, {
+				"name": "Buzul Ateş Kulesi",
+				"sprite": "res://assets/sprites/towers/fire_tower.png",
+				"level": 3,
+				"damage": 44433,
+				"kills": 59,
+				"is_hybrid": false,
+				"is_infused": true,
+				"color": Color(0.45, 0.88, 1.0),
+			})
+			await process_frame
+			await process_frame
+			failed += _audit_tree(hud._root, screen, prefix + " VictoryShowcase")
+			hud._end_overlay.visible = false
+
 			# Screen 5..10: All Modals (Skill Tree, Bestiary, Achievements, Help, Update Center, Pause/Settings)
 			hud.modals.open_skill_tree()
 			await process_frame

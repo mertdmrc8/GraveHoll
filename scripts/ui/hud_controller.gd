@@ -90,8 +90,16 @@ var _recipe_overlay: Control
 var _recipe_progress_lbl: Label
 var _recipe_grid: GridContainer
 var _end_overlay: Control
+var _end_card: PanelContainer
 var _end_title: Label
-var _end_stats: Label
+var _end_subtitle: Label
+var _end_stars_row: HBoxContainer
+var _end_stats_grid: GridContainer
+var _end_mvp_panel: PanelContainer
+var _end_mvp_icon: TextureRect
+var _end_mvp_name: Label
+var _end_mvp_dmg: Label
+var _end_mvp_kills: Label
 var _wave_banner: PanelContainer
 var _wave_banner_lbl: Label
 
@@ -1400,32 +1408,118 @@ func _build_draft_and_end_overlays(root: Control) -> void:
 	e_center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_end_overlay.add_child(e_center)
 
-	var e_card := PanelContainer.new()
-	e_card.custom_minimum_size = Vector2(720, 460)
-	e_card.add_theme_stylebox_override("panel", UiTheme.panel_wood(false, Color.WHITE, 36, 32))
-	e_center.add_child(e_card)
+	_end_card = PanelContainer.new()
+	_end_card.custom_minimum_size = Vector2(860, 680)
+	_end_card.add_theme_stylebox_override("panel", UiTheme.panel_wood(false, Color.WHITE, 36, 30))
+	e_center.add_child(_end_card)
 
 	var ev := VBoxContainer.new()
 	ev.alignment = BoxContainer.ALIGNMENT_CENTER
-	ev.add_theme_constant_override("separation", 18)
-	e_card.add_child(ev)
+	ev.add_theme_constant_override("separation", 12)
+	_end_card.add_child(ev)
 
 	var e_scroll := PanelContainer.new()
-	e_scroll.custom_minimum_size = Vector2(560, 116)
+	e_scroll.custom_minimum_size = Vector2(680, 108)
 	e_scroll.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	e_scroll.add_theme_stylebox_override("panel", UiTheme.panel_parchment(56, 26))
+	e_scroll.add_theme_stylebox_override("panel", UiTheme.panel_parchment(62, 22))
 	ev.add_child(e_scroll)
 
 	_end_title = Label.new()
 	_end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_end_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UiTheme.style_parchment_label(_end_title, 26)
+	_end_title.clip_text = true
+	_end_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiTheme.style_parchment_label(_end_title, 25)
 	e_scroll.add_child(_end_title)
 
-	_end_stats = Label.new()
-	_end_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiTheme.style_label(_end_stats, 16, UiTheme.COL_PARCHMENT, false, 2)
-	ev.add_child(_end_stats)
+	_end_subtitle = Label.new()
+	_end_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiTheme.style_label(_end_subtitle, 15, UiTheme.COL_PARCHMENT_DIM, true, 2)
+	ev.add_child(_end_subtitle)
+
+	_end_stars_row = HBoxContainer.new()
+	_end_stars_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_end_stars_row.add_theme_constant_override("separation", 14)
+	_end_stars_row.custom_minimum_size = Vector2(0, 56)
+	ev.add_child(_end_stars_row)
+
+	# 3x2 Icon-Rich Carved Stone Stat Cards Grid
+	_end_stats_grid = GridContainer.new()
+	_end_stats_grid.columns = 3
+	_end_stats_grid.add_theme_constant_override("h_separation", 12)
+	_end_stats_grid.add_theme_constant_override("v_separation", 10)
+	_end_stats_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ev.add_child(_end_stats_grid)
+
+	# Featured Gilded MVP Tower Showcase Plaque (Actual Tower Art + Animated Stats!)
+	_end_mvp_panel = PanelContainer.new()
+	_end_mvp_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_end_mvp_panel.custom_minimum_size = Vector2(0, 118)
+	_end_mvp_panel.add_theme_stylebox_override("panel", UiTheme.panel_stone(true, Color(1.06, 0.99, 0.86), 18, 12))
+	ev.add_child(_end_mvp_panel)
+
+	var mvp_h := HBoxContainer.new()
+	mvp_h.alignment = BoxContainer.ALIGNMENT_CENTER
+	mvp_h.add_theme_constant_override("separation", 18)
+	_end_mvp_panel.add_child(mvp_h)
+
+	var mvp_frame := PanelContainer.new()
+	mvp_frame.custom_minimum_size = Vector2(88, 94)
+	mvp_frame.add_theme_stylebox_override("panel", UiTheme.panel_recessed(Color(0.98, 0.82, 0.30, 0.95), 6, 6))
+	mvp_h.add_child(mvp_frame)
+
+	_end_mvp_icon = TextureRect.new()
+	_end_mvp_icon.custom_minimum_size = Vector2(72, 78)
+	_end_mvp_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_end_mvp_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	mvp_frame.add_child(_end_mvp_icon)
+
+	var mvp_v := VBoxContainer.new()
+	mvp_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mvp_v.alignment = BoxContainer.ALIGNMENT_CENTER
+	mvp_v.add_theme_constant_override("separation", 6)
+	mvp_h.add_child(mvp_v)
+
+	var mvp_tag := Label.new()
+	mvp_tag.text = Loc.t("★  SAVAŞIN MVP KULESİ  ★", "★  MVP TOWER OF THE BATTLE  ★")
+	UiTheme.style_label(mvp_tag, 12, UiTheme.COL_GOLD, true, 2)
+	mvp_v.add_child(mvp_tag)
+
+	_end_mvp_name = Label.new()
+	_end_mvp_name.clip_text = true
+	_end_mvp_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiTheme.style_label(_end_mvp_name, 20, UiTheme.COL_PARCHMENT, true, 3)
+	mvp_v.add_child(_end_mvp_name)
+
+	var mvp_pills := HBoxContainer.new()
+	mvp_pills.add_theme_constant_override("separation", 18)
+	mvp_v.add_child(mvp_pills)
+
+	var dmg_h := HBoxContainer.new()
+	dmg_h.add_theme_constant_override("separation", 6)
+	mvp_pills.add_child(dmg_h)
+	var dmg_ic := TextureRect.new()
+	dmg_ic.texture = _get_icon("res://assets/sprites/ui/icon_trap_spikes.png")
+	dmg_ic.custom_minimum_size = Vector2(22, 22)
+	dmg_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dmg_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	dmg_h.add_child(dmg_ic)
+	_end_mvp_dmg = Label.new()
+	UiTheme.style_label(_end_mvp_dmg, 15, Color(1.0, 0.72, 0.36), true, 2)
+	dmg_h.add_child(_end_mvp_dmg)
+
+	var kill_h := HBoxContainer.new()
+	kill_h.add_theme_constant_override("separation", 6)
+	mvp_pills.add_child(kill_h)
+	var kill_ic := TextureRect.new()
+	kill_ic.texture = _get_icon("res://assets/sprites/ui/icon_early_skull.png")
+	kill_ic.custom_minimum_size = Vector2(22, 22)
+	kill_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	kill_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	kill_h.add_child(kill_ic)
+	_end_mvp_kills = Label.new()
+	UiTheme.style_label(_end_mvp_kills, 15, UiTheme.COL_EMERALD, true, 2)
+	kill_h.add_child(_end_mvp_kills)
 
 	var erow := HBoxContainer.new()
 	erow.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1434,21 +1528,21 @@ func _build_draft_and_end_overlays(root: Control) -> void:
 
 	var btn_retry := Button.new()
 	btn_retry.text = Loc.t("Tekrar Oyna", "Play Again")
-	btn_retry.custom_minimum_size = Vector2(195, 52)
+	btn_retry.custom_minimum_size = Vector2(204, 52)
 	UiTheme.style_button(btn_retry, "emerald", 17)
 	btn_retry.pressed.connect(func(): restart_game_pressed.emit())
 	erow.add_child(btn_retry)
 
 	var btn_map := Button.new()
 	btn_map.text = Loc.t("Bölgeler", "Regions")
-	btn_map.custom_minimum_size = Vector2(175, 52)
+	btn_map.custom_minimum_size = Vector2(186, 52)
 	UiTheme.style_button(btn_map, "bronze", 17)
 	btn_map.pressed.connect(func(): return_to_map_pressed.emit())
 	erow.add_child(btn_map)
 
 	var btn_mm := Button.new()
 	btn_mm.text = Loc.t("Ana Menü", "Main Menu")
-	btn_mm.custom_minimum_size = Vector2(165, 52)
+	btn_mm.custom_minimum_size = Vector2(186, 52)
 	UiTheme.style_button(btn_mm, "stone", 17)
 	btn_mm.pressed.connect(func(): return_to_main_menu_pressed.emit())
 	erow.add_child(btn_mm)
@@ -1774,28 +1868,175 @@ func show_card_draft(cards: Array) -> void:
 		tw.tween_property(card_panel, "scale", Vector2.ONE, 0.28).set_delay(float(i) * 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_property(card_panel, "modulate:a", 1.0, 0.22).set_delay(float(i) * 0.07)
 
-func show_end_screen(won: bool, mvp_line: String = "") -> void:
+func show_end_screen(won: bool, mvp_info: Dictionary = {}) -> void:
 	if radial_wheel != null:
 		radial_wheel.close_wheel()
 	_draft_overlay.visible = false
 	_recipe_overlay.visible = false
 	_inspector_panel.visible = false
 	_end_overlay.visible = true
-	var stars_txt := ""
-	if won:
-		var s := _gs.record_victory_stars()
-		stars_txt = "\n%s: " % Loc.t("Kazanılan Yıldız", "Stars Earned") + "★".repeat(mini(3, s)) + ((" (+%d %s)" % [maxi(0, s - 3), Loc.t("Zorluk Bonusu", "Difficulty Bonus")]) if s > 3 else "")
+
 	_end_title.text = (Loc.t("ZAFER! %s TEMİZLENDİ", "VICTORY! %s CLEARED") % _gs.current_level_id) if won else Loc.t("KALE DÜŞTÜ...", "THE KEEP HAS FALLEN...")
-	var mvp_part := ("\n%s: " % Loc.t("MVP Kule", "MVP Tower") + mvp_line) if not mvp_line.is_empty() else ""
-	_end_stats.text = "%s: %s (%s)%s\n%s: %d / %d  |  %s: %d  |  %s: %dx\n%s: %d  |  %s: %d  |  %s: %d%s" % [
-		Loc.t("Seviye", "Level"), Loc.tr_str(_gs.current_level_name), Loc.tr_str(GameData.DIFFICULTIES[_gs.difficulty_id]["label"]), stars_txt,
-		Loc.t("Dalga", "Wave"), _gs.current_wave, _gs.level_waves_total,
-		Loc.t("Yenilen Düşman", "Enemies Slain"), _gs.enemies_killed,
-		Loc.t("En Yüksek Seri", "Best Streak"), _gs.max_kill_streak,
-		Loc.t("Kusursuz Dalga", "Perfect Waves"), _gs.perfect_waves,
-		Loc.t("Elemental Kombo", "Elemental Combos"), _gs.combos_triggered,
-		Loc.t("Kart", "Cards"), _gs.cards_collected.size(), mvp_part
+	_end_subtitle.text = "%s  •  %s" % [Loc.tr_str(_gs.current_level_name), Loc.tr_str(GameData.DIFFICULTIES[_gs.difficulty_id]["label"])]
+
+	# Card entrance pop animation
+	_end_card.pivot_offset = _end_card.size * 0.5
+	_end_card.scale = Vector2(0.84, 0.84)
+	_end_card.modulate.a = 0.0
+	var card_tw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
+	card_tw.tween_property(_end_card, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	card_tw.tween_property(_end_card, "modulate:a", 1.0, 0.24)
+
+	# 1. Animated Sequential Star Showcase (★ ★ ★ + Difficulty Bonus Badge!)
+	for ch in _end_stars_row.get_children():
+		ch.queue_free()
+	var earned_total := _gs.record_victory_stars() if won else 0
+	var base_stars := mini(3, earned_total)
+	var bonus_stars := maxi(0, earned_total - 3)
+	for si in 3:
+		var lit := si < base_stars
+		var st_lbl := Label.new()
+		st_lbl.text = "★" if lit else "☆"
+		st_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		st_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		st_lbl.custom_minimum_size = Vector2(54, 54)
+		UiTheme.style_label(st_lbl, 44, UiTheme.COL_GOLD if lit else Color(0.45, 0.42, 0.38, 0.65), true, 4)
+		_end_stars_row.add_child(st_lbl)
+		if lit:
+			st_lbl.pivot_offset = Vector2(27, 27)
+			st_lbl.scale = Vector2(0.15, 0.15)
+			st_lbl.modulate.a = 0.0
+			var delay := 0.22 + float(si) * 0.22
+			var stw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+			stw.tween_interval(delay)
+			stw.tween_callback(func():
+				if _audio != null:
+					_audio.play("card_pick" if si == base_stars - 1 else "coin", -5.0, 0.03, 1.0 + float(si) * 0.14)
+			)
+			stw.tween_property(st_lbl, "modulate:a", 1.0, 0.08)
+			stw.parallel().tween_property(st_lbl, "scale", Vector2(1.28, 1.28), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			stw.tween_property(st_lbl, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+	if bonus_stars > 0:
+		var b_pill := PanelContainer.new()
+		b_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b_pill.add_theme_stylebox_override("panel", UiTheme.panel_recessed(UiTheme.COL_GOLD, 12, 5))
+		_end_stars_row.add_child(b_pill)
+		var b_lbl := Label.new()
+		b_lbl.text = "+%d★ %s" % [bonus_stars, Loc.t("ZORLUK", "DIFFICULTY")]
+		UiTheme.style_label(b_lbl, 13, UiTheme.COL_GOLD, true, 2)
+		b_pill.add_child(b_lbl)
+
+	# 2. 6 Animated Icon-Rich Stat Cards (3x2 Grid with Live Count-Up Numbers!)
+	for ch in _end_stats_grid.get_children():
+		ch.queue_free()
+
+	var stat_items: Array[Dictionary] = [
+		{"icon": "res://assets/sprites/ui/icon_wave.png", "label": Loc.t("DALGA", "WAVES"), "target": _gs.current_wave, "fmt": "wave", "col": UiTheme.COL_PARCHMENT},
+		{"icon": "res://assets/sprites/ui/icon_early_skull.png", "label": Loc.t("YENİLEN DÜŞMAN", "ENEMIES SLAIN"), "target": _gs.enemies_killed, "fmt": "int", "col": Color(1.0, 0.56, 0.42)},
+		{"icon": "res://assets/sprites/ui/icon_spell_lightning.png", "label": Loc.t("EN YÜKSEK SERİ", "BEST STREAK"), "target": _gs.max_kill_streak, "fmt": "streak", "col": UiTheme.COL_GOLD},
+		{"icon": "res://assets/sprites/ui/icon_heart.png", "label": Loc.t("KUSURSUZ DALGA", "PERFECT WAVES"), "target": _gs.perfect_waves, "fmt": "int", "col": UiTheme.COL_EMERALD},
+		{"icon": "res://assets/sprites/ui/icon_grimoire.png", "label": Loc.t("ELEMENTAL KOMBO", "ELEM. COMBOS"), "target": _gs.combos_triggered, "fmt": "int", "col": UiTheme.COL_SAPPHIRE},
+		{"icon": "res://assets/sprites/ui/icon_gold.png", "label": Loc.t("ALTIN & KART", "GOLD & CARDS"), "target": _gs.total_gold_earned, "fmt": "gold_cards", "col": UiTheme.COL_GOLD},
 	]
+
+	for i in stat_items.size():
+		var it: Dictionary = stat_items[i]
+		var scard := PanelContainer.new()
+		scard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scard.custom_minimum_size = Vector2(240, 74)
+		scard.add_theme_stylebox_override("panel", UiTheme.panel_stone(true, Color.WHITE, 12, 8))
+		_end_stats_grid.add_child(scard)
+
+		var sh := HBoxContainer.new()
+		sh.add_theme_constant_override("separation", 10)
+		sh.alignment = BoxContainer.ALIGNMENT_CENTER
+		scard.add_child(sh)
+
+		var ic_box := PanelContainer.new()
+		ic_box.custom_minimum_size = Vector2(44, 44)
+		ic_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ic_box.add_theme_stylebox_override("panel", UiTheme.panel_recessed(Color(0.72, 0.56, 0.26, 0.78), 4, 4))
+		sh.add_child(ic_box)
+
+		var ic := TextureRect.new()
+		ic.texture = _get_icon(str(it["icon"]))
+		ic.custom_minimum_size = Vector2(32, 32)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic_box.add_child(ic)
+
+		var sv := VBoxContainer.new()
+		sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sv.alignment = BoxContainer.ALIGNMENT_CENTER
+		sv.add_theme_constant_override("separation", 1)
+		sh.add_child(sv)
+
+		var l_lbl := Label.new()
+		l_lbl.text = str(it["label"])
+		l_lbl.clip_text = true
+		l_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		UiTheme.style_label(l_lbl, 11, UiTheme.COL_PARCHMENT_DIM, true, 2)
+		sv.add_child(l_lbl)
+
+		var v_lbl := Label.new()
+		v_lbl.clip_text = true
+		v_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		UiTheme.style_label(v_lbl, 18, it["col"], true, 3)
+		sv.add_child(v_lbl)
+
+		var target_val: int = int(it["target"])
+		var fmt_mode: String = str(it["fmt"])
+		var tot_w := _gs.level_waves_total
+		var cards_n := _gs.cards_collected.size()
+		var set_txt := func(cur: int):
+			match fmt_mode:
+				"wave": v_lbl.text = "%d / %d" % [cur, tot_w]
+				"streak": v_lbl.text = "%dx" % cur
+				"gold_cards": v_lbl.text = "%dg • %d %s" % [cur, cards_n, Loc.t("Kart", "Cards")]
+				_: v_lbl.text = str(cur)
+		set_txt.call(0 if target_val > 0 else target_val)
+
+		# Staggered card pop-in + smooth number count-up!
+		scard.modulate.a = 0.0
+		var ctw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		ctw.tween_interval(0.10 + float(i) * 0.07)
+		ctw.tween_property(scard, "modulate:a", 1.0, 0.18)
+		if target_val > 0:
+			ctw.parallel().tween_method(func(v: float): set_txt.call(int(round(v))), 0.0, float(target_val), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+	# 3. Featured MVP Tower Portrait Card with Actual Tower Sprite & Live Count-Up!
+	if mvp_info.is_empty():
+		_end_mvp_panel.visible = false
+	else:
+		_end_mvp_panel.visible = true
+		_end_mvp_icon.texture = _get_icon(str(mvp_info.get("sprite", "res://assets/sprites/towers/stone_outpost.png")))
+		var t_col: Color = mvp_info.get("color", UiTheme.COL_GOLD)
+		var lvl_n: int = int(mvp_info.get("level", 1))
+		_end_mvp_name.text = "%s (%s%d)" % [str(mvp_info.get("name", "")), Loc.t("Sv.", "Lv."), lvl_n]
+		_end_mvp_name.add_theme_color_override("font_color", t_col.lightened(0.22))
+
+		var dmg_val: int = int(mvp_info.get("damage", 0))
+		var kills_val: int = int(mvp_info.get("kills", 0))
+		var dmg_word := Loc.t("Hasar", "Damage")
+		var kill_word := Loc.t("Öldürme", "Kills")
+		_end_mvp_dmg.text = "0 %s" % dmg_word
+		_end_mvp_kills.text = "0 %s" % kill_word
+
+		_end_mvp_panel.modulate.a = 0.0
+		var mtw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		mtw.tween_interval(0.36)
+		mtw.tween_property(_end_mvp_panel, "modulate:a", 1.0, 0.24)
+		mtw.parallel().tween_method(func(v: float): _end_mvp_dmg.text = "%d %s" % [int(round(v)), dmg_word], 0.0, float(dmg_val), 0.72).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		mtw.parallel().tween_method(func(v: float): _end_mvp_kills.text = "%d %s" % [int(round(v)), kill_word], 0.0, float(kills_val), 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+		# Subtle celebratory portrait bounce!
+		_end_mvp_icon.pivot_offset = Vector2(36, 39)
+		_end_mvp_icon.scale = Vector2(0.55, 0.55)
+		var ptw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		ptw.tween_interval(0.38)
+		ptw.tween_property(_end_mvp_icon, "scale", Vector2(1.12, 1.12), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		ptw.tween_property(_end_mvp_icon, "scale", Vector2.ONE, 0.16)
 
 func _show_tooltip(title: String, body: String, col: Color) -> void:
 	_tooltip_title.text = title

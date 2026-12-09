@@ -364,19 +364,29 @@ func _on_restart_game() -> void:
 func _on_game_ended(won: bool) -> void:
 	_has_active_battle = false
 	_portal_banner.hide_preview()
-	var mvp_txt := ""
+	var mvp_info: Dictionary = {}
 	var best_t: TowerEntity = null
 	for t in _pad_towers.values():
 		if is_instance_valid(t) and t.total_damage_dealt > 0.0:
 			if best_t == null or t.total_damage_dealt > best_t.total_damage_dealt:
 				best_t = t
 	if best_t != null:
-		mvp_txt = "%s (%d %s, %d %s)" % [
-			best_t.get_display_name(),
-			int(round(best_t.total_damage_dealt)), Loc.t("Hasar", "Dmg"),
-			best_t.total_kills, Loc.t("Öldürme", "Kills")
-		]
-	_hud.show_end_screen(won, mvp_txt)
+		var cfg: Dictionary = GameData.TOWERS[best_t.tower_id]
+		var sprites: Array = cfg["sprites"]
+		var col: Color = cfg["color"]
+		if best_t.is_infused() and GameData.INFUSIONS.has(best_t.infused_id):
+			col = GameData.INFUSIONS[best_t.infused_id]["color"]
+		mvp_info = {
+			"name": best_t.get_display_name(),
+			"sprite": sprites[mini(best_t.level, sprites.size() - 1)],
+			"level": best_t.level + 1,
+			"damage": int(round(best_t.total_damage_dealt)),
+			"kills": best_t.total_kills,
+			"is_hybrid": best_t.is_hybrid(),
+			"is_infused": best_t.is_infused(),
+			"color": col,
+		}
+	_hud.show_end_screen(won, mvp_info)
 
 func _clear_battlefield() -> void:
 	for t in _pad_towers.values():
@@ -570,6 +580,12 @@ func _execute_pad_drop(src_idx: int, dst_idx: int) -> void:
 		return
 
 	if not _pad_towers.has(dst_idx):
+		if _state.wave_active:
+			src_tower.modulate.a = 1.0
+			_audio.play("base_hit", -14.0, 0.04, 1.35)
+			VfxBurst.spawn_ring(_vfx_layer, _active_pads[dst_idx], 64.0, Color(1.0, 0.32, 0.26, 0.85), 0.30, 3.5)
+			VfxBurst.spawn_popup(_vfx_layer, _active_pads[dst_idx] + Vector2(0, -40), Loc.t("Dalga aktifken kule taşınamaz!", "Cannot move towers during a wave!"), Color(1.0, 0.42, 0.34), 19, true)
+			return
 		_pad_towers.erase(src_idx)
 		_pad_towers[dst_idx] = src_tower
 		src_tower.pad_index = dst_idx
@@ -596,6 +612,13 @@ func _execute_pad_drop(src_idx: int, dst_idx: int) -> void:
 		_recompute_rune_auras()
 		_state.update_synergies(_pad_towers.values())
 		_select_tower(dst_tower)
+		return
+
+	if _state.wave_active:
+		src_tower.modulate.a = 1.0
+		_audio.play("base_hit", -14.0, 0.04, 1.35)
+		VfxBurst.spawn_ring(_vfx_layer, _active_pads[dst_idx], 64.0, Color(1.0, 0.32, 0.26, 0.85), 0.30, 3.5)
+		VfxBurst.spawn_popup(_vfx_layer, _active_pads[dst_idx] + Vector2(0, -40), Loc.t("Dalga aktifken yer değiştirilemez!", "Cannot swap towers during a wave!"), Color(1.0, 0.42, 0.34), 19, true)
 		return
 
 	_pad_towers[src_idx] = dst_tower
@@ -1265,6 +1288,27 @@ func _run_visual_verification_capture() -> void:
 	for _i in 12: await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(out_dir + "/32_v106_dopamine_rewards.png")
 
+	# Shot 33: v1.0.7 ICON-RICH ANIMATED VICTORY SHOWCASE + MVP TOWER PORTRAIT!
+	_state.current_wave = _state.level_waves_total
+	_state.enemies_killed = 162
+	_state.max_kill_streak = 23
+	_state.perfect_waves = 10
+	_state.combos_triggered = 119
+	_state.total_gold_earned = 2946
+	_state.cards_collected = [{"id": "a"}, {"id": "b"}, {"id": "c"}, {"id": "d"}, {"id": "e"}]
+	_hud.show_end_screen(true, {
+		"name": "Buzul Ateş Kulesi",
+		"sprite": "res://assets/sprites/towers/fire_tower.png",
+		"level": 3,
+		"damage": 44433,
+		"kills": 59,
+		"is_hybrid": false,
+		"is_infused": true,
+		"color": Color(0.48, 0.90, 1.0),
+	})
+	await get_tree().create_timer(1.25).timeout
+	get_viewport().get_texture().get_image().save_png(out_dir + "/33_v107_victory_showcase.png")
+
 	_save.discovered_hybrids = saved_hybrids
 	_save.save_data()
 	print("VERIFY_V102_DONE:", out_dir)
@@ -1449,7 +1493,12 @@ class _PlacementPreview extends Node2D:
 				if pad_towers.has(i) and is_instance_valid(pad_towers[i]):
 					var dst: TowerEntity = pad_towers[i]
 					if force_swap and show_move_swap:
-						merge_highlights.append({"pos": pads[i], "col": Color(0.62, 0.80, 1.0), "label": "YER DEĞİŞTİR" if i == p_idx else ""})
+						if gs.wave_active:
+							if i == p_idx:
+								merge_highlights.append({"pos": pads[i], "col": Color(1.0, 0.34, 0.28), "label": Loc.t("DALGA AKTİF • KİLİTLİ", "WAVE ACTIVE • LOCKED")})
+								drag_tether_col = Color(1.0, 0.34, 0.28)
+						else:
+							merge_highlights.append({"pos": pads[i], "col": Color(0.62, 0.80, 1.0), "label": Loc.t("YER DEĞİŞTİR", "SWAP") if i == p_idx else ""})
 					else:
 						var minfo := merge_src.get_merge_info(dst)
 						if minfo["valid"]:
@@ -1459,7 +1508,12 @@ class _PlacementPreview extends Node2D:
 							if i == p_idx and show_move_swap:
 								drag_tether_col = minfo["color"]
 				elif show_move_swap:
-					merge_highlights.append({"pos": pads[i], "col": Color(0.40, 0.95, 0.48), "label": "TAŞI" if i == p_idx else ""})
+					if gs.wave_active:
+						if i == p_idx:
+							merge_highlights.append({"pos": pads[i], "col": Color(1.0, 0.34, 0.28), "label": Loc.t("DALGA AKTİF • TAŞINAMAZ", "WAVE ACTIVE • LOCKED")})
+							drag_tether_col = Color(1.0, 0.34, 0.28)
+					else:
+						merge_highlights.append({"pos": pads[i], "col": Color(0.40, 0.95, 0.48), "label": Loc.t("TAŞI", "MOVE") if i == p_idx else ""})
 
 		if not build_id.is_empty():
 			var cfg: Dictionary = GameData.TOWERS[build_id]
