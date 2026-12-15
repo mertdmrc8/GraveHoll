@@ -256,7 +256,7 @@ func get_upgrade_cost() -> int:
 	return int(GameData.TOWERS[tower_id]["upgrade_costs"][level])
 
 func get_sell_value() -> int:
-	return int(round(float(total_invested) * 0.75))
+	return int(round(float(total_invested) * 0.65))
 
 func upgrade() -> void:
 	if not can_upgrade():
@@ -282,30 +282,31 @@ func get_merge_info(other: TowerEntity) -> Dictionary:
 	if other == null or other == self:
 		return {"valid": false}
 
-	# 1. Same tower type: Tier Merge (same level OR higher-tier absorb up to Lv.4 Legendary!)
+	# 1. Same tower type: Tier Merge (with Forge Gold Cost!)
 	if tower_id == other.tower_id:
 		var top_lvl := maxi(level, other.level)
 		if top_lvl < 3:
 			var nxt := top_lvl + 1
-			var lbl := "SVY 4 EFSANEVİ!" if nxt == 3 else ("SVY %d MERGE!" % (nxt + 1))
+			var forge_cost := 80 if nxt == 3 else (50 if nxt == 2 else 30)
+			var lbl := ("SVY 4 EFSANEVİ! (-%dg)" % forge_cost) if nxt == 3 else ("SVY %d MERGE (-%dg)" % [nxt + 1, forge_cost])
 			var keep_inf := other.infused_id if not other.infused_id.is_empty() else infused_id
 			return {
 				"valid": true, "kind": "tier", "result_id": tower_id, "result_level": nxt,
-				"infusion_id": keep_inf, "label": lbl, "color": Color(1.0, 0.86, 0.22),
+				"infusion_id": keep_inf, "cost": forge_cost, "label": lbl, "color": Color(1.0, 0.86, 0.22),
 			}
 		return {"valid": false}
 
-	# 2. Dedicated 8 Signature Hybrid Recipes!
+	# 2. Dedicated 8 Signature Hybrid Recipes (65g Forge Cost!)
 	var hid := GameData.find_hybrid_recipe(tower_id, other.tower_id)
 	if not hid.is_empty():
 		var hname: String = GameData.TOWERS[hid]["name"]
 		var res_lvl := mini(2, maxi(level, other.level))
 		return {
 			"valid": true, "kind": "hybrid", "result_id": hid, "result_level": res_lvl,
-			"infusion_id": "", "label": "HİBRİT: " + hname, "color": Color(0.42, 0.94, 1.0),
+			"infusion_id": "", "cost": 65, "label": "HİBRİT: %s (-65g)" % hname, "color": Color(0.42, 0.94, 1.0),
 		}
 
-	# 3. UNIVERSAL ELEMENTAL FUSION: EVERY other pair of different towers merges!
+	# 3. UNIVERSAL ELEMENTAL FUSION (45g Forge Cost!)
 	var donor_elem := _resolve_donor_element()
 	if donor_elem == other.tower_id and GameData.INFUSIONS.has(infused_id):
 		donor_elem = infused_id
@@ -318,7 +319,8 @@ func get_merge_info(other: TowerEntity) -> Dictionary:
 		"result_id": other.tower_id,
 		"result_level": res_lvl,
 		"infusion_id": donor_elem,
-		"label": "FÜZYON: %s %s" % [inf_cfg["prefix"], other_name],
+		"cost": 45,
+		"label": "FÜZYON: %s %s (-45g)" % [inf_cfg["prefix"], other_name],
 		"color": inf_cfg["color"],
 	}
 
@@ -415,7 +417,7 @@ func _find_target() -> EnemyEntity:
 	var best_score := -1.0e9
 
 	for node in get_tree().get_nodes_in_group("enemies"):
-		if not (node is EnemyEntity) or node.is_dead:
+		if not (node is EnemyEntity) or not node.is_targetable():
 			continue
 		var enemy_node: EnemyEntity = node
 		if enemy_node.is_flying and not can_hit_air:
@@ -488,7 +490,7 @@ func _do_chain_lightning(muzzle: Vector2, first_target: EnemyEntity, with_frost:
 		var next_e: EnemyEntity = null
 		var best_d := chain_rng
 		for node in get_tree().get_nodes_in_group("enemies"):
-			if node is EnemyEntity and not node.is_dead and not hit_list.has(node):
+			if node is EnemyEntity and node.is_targetable() and not hit_list.has(node):
 				var enemy_node: EnemyEntity = node
 				var d: float = enemy_node.position.distance_to(curr.position)
 				if d < best_d:

@@ -499,9 +499,10 @@ func _build_ui() -> void:
 		tv.add_child(ic)
 
 		var b_lbl := Label.new()
-		b_lbl.text = "[%s]" % tcfg["hotkey"]
+		var t_cost: int = int(tcfg.get("cost", 0))
+		b_lbl.text = "[%s] %dg" % [tcfg["hotkey"], t_cost] if t_cost > 0 else "[%s]" % tcfg["hotkey"]
 		b_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		UiTheme.style_label(b_lbl, 12, UiTheme.COL_GOLD, true, 2)
+		UiTheme.style_label(b_lbl, 11, UiTheme.COL_GOLD, true, 2)
 		b_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tv.add_child(b_lbl)
 
@@ -1530,7 +1531,10 @@ func _build_draft_and_end_overlays(root: Control) -> void:
 	btn_retry.text = Loc.t("Tekrar Oyna", "Play Again")
 	btn_retry.custom_minimum_size = Vector2(204, 52)
 	UiTheme.style_button(btn_retry, "emerald", 17)
-	btn_retry.pressed.connect(func(): restart_game_pressed.emit())
+	btn_retry.pressed.connect(func():
+		_end_overlay.visible = false
+		restart_game_pressed.emit()
+	)
 	erow.add_child(btn_retry)
 
 	var btn_map := Button.new()
@@ -1629,6 +1633,12 @@ func _on_gold_changed(gold: int) -> void:
 		var cost: int = int(GameData.TOWERS[tid]["cost"])
 		var lbl: Label = info["cost_lbl"]
 		lbl.add_theme_color_override("font_color", UiTheme.COL_GOLD if gold >= cost else UiTheme.COL_CRIMSON)
+	for tid in _trap_buttons.keys():
+		if _gs.is_trap_ready(tid):
+			var entry: Dictionary = _trap_buttons[tid]
+			var b_lbl: Label = entry["badge"]
+			var t_cost: int = int(GameData.TRAPS[tid].get("cost", 0))
+			b_lbl.add_theme_color_override("font_color", UiTheme.COL_GOLD if gold >= t_cost else UiTheme.COL_CRIMSON)
 
 func _on_lives_changed(lives: int, max_lives: int) -> void:
 	_lbl_lives.text = "%d/%d" % [lives, max_lives]
@@ -1643,6 +1653,15 @@ func _on_wave_changed(wave_idx: int, total: int, title: String, active: bool) ->
 	_btn_wave.disabled = active or wave_idx >= total
 	_btn_wave.text = Loc.t("SAVAŞ\nSÜRÜYOR", "BATTLE\nACTIVE") if active else (Loc.t("DALGA %d\nBAŞLAT", "START\nWAVE %d") % (wave_idx + 1))
 
+func update_wave_countdown(next_wave: int, rem_sec: float, early_bonus: int) -> void:
+	if _btn_wave == null or _btn_wave.disabled:
+		return
+	var sec := maxi(1, int(ceil(rem_sec)))
+	if early_bonus > 0:
+		_btn_wave.text = "%s %d\n%ds (+%dg)" % [Loc.t("DALGA", "WAVE"), next_wave, sec, early_bonus]
+	else:
+		_btn_wave.text = "%s %d\n%ds" % [Loc.t("DALGA", "WAVE"), next_wave, sec]
+
 func _on_trap_cd_changed(trap_id: String, rem: float, _tot: float) -> void:
 	if not _trap_buttons.has(trap_id):
 		return
@@ -1651,6 +1670,7 @@ func _on_trap_cd_changed(trap_id: String, rem: float, _tot: float) -> void:
 	var b_lbl: Label = entry["badge"]
 	var ic: TextureRect = entry["icon"]
 	var cfg: Dictionary = GameData.TRAPS[trap_id]
+	var t_cost: int = int(cfg.get("cost", 0))
 	if rem > 0.05:
 		btn.disabled = true
 		ic.modulate = Color(0.45, 0.45, 0.45, 0.85)
@@ -1659,8 +1679,8 @@ func _on_trap_cd_changed(trap_id: String, rem: float, _tot: float) -> void:
 	else:
 		btn.disabled = false
 		ic.modulate = Color.WHITE
-		b_lbl.text = "[%s]" % cfg["hotkey"]
-		b_lbl.add_theme_color_override("font_color", UiTheme.COL_GOLD)
+		b_lbl.text = "[%s] %dg" % [cfg["hotkey"], t_cost] if t_cost > 0 else "[%s]" % cfg["hotkey"]
+		b_lbl.add_theme_color_override("font_color", UiTheme.COL_GOLD if _gs.gold >= t_cost else UiTheme.COL_CRIMSON)
 
 func set_speed_label(spd: float) -> void:
 	_btn_speed.text = "%dx" % int(spd)
@@ -1787,16 +1807,16 @@ func show_campaign_map(vis: bool, can_resume: bool = false) -> void:
 	_main_menu_overlay.visible = false
 	_campaign_overlay.visible = vis
 	_set_battle_hud_visible(not vis)
+	_inspector_panel.visible = false
+	_draft_overlay.visible = false
+	_recipe_overlay.visible = false
+	_end_overlay.visible = false
 	if radial_wheel != null:
 		radial_wheel.close_wheel()
+	if modals != null:
+		modals.close_all()
 	if vis:
 		_select_region_tab(_selected_region_idx)
-		_inspector_panel.visible = false
-		_draft_overlay.visible = false
-		_recipe_overlay.visible = false
-		_end_overlay.visible = false
-		if modals != null:
-			modals.close_all()
 		if is_inside_tree() and not can_resume:
 			get_tree().paused = false
 
@@ -1990,6 +2010,8 @@ func show_end_screen(won: bool, mvp_info: Dictionary = {}) -> void:
 		var tot_w := _gs.level_waves_total
 		var cards_n := _gs.cards_collected.size()
 		var set_txt := func(cur: int):
+			if not is_instance_valid(v_lbl):
+				return
 			match fmt_mode:
 				"wave": v_lbl.text = "%d / %d" % [cur, tot_w]
 				"streak": v_lbl.text = "%dx" % cur
@@ -1997,9 +2019,9 @@ func show_end_screen(won: bool, mvp_info: Dictionary = {}) -> void:
 				_: v_lbl.text = str(cur)
 		set_txt.call(0 if target_val > 0 else target_val)
 
-		# Staggered card pop-in + smooth number count-up!
+		# Staggered card pop-in + smooth number count-up (bound to scard so freeing kills tween cleanly!)
 		scard.modulate.a = 0.0
-		var ctw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		var ctw := scard.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 		ctw.tween_interval(0.10 + float(i) * 0.07)
 		ctw.tween_property(scard, "modulate:a", 1.0, 0.18)
 		if target_val > 0:
@@ -2024,11 +2046,15 @@ func show_end_screen(won: bool, mvp_info: Dictionary = {}) -> void:
 		_end_mvp_kills.text = "0 %s" % kill_word
 
 		_end_mvp_panel.modulate.a = 0.0
-		var mtw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		var mtw := _end_mvp_panel.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 		mtw.tween_interval(0.36)
 		mtw.tween_property(_end_mvp_panel, "modulate:a", 1.0, 0.24)
-		mtw.parallel().tween_method(func(v: float): _end_mvp_dmg.text = "%d %s" % [int(round(v)), dmg_word], 0.0, float(dmg_val), 0.72).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		mtw.parallel().tween_method(func(v: float): _end_mvp_kills.text = "%d %s" % [int(round(v)), kill_word], 0.0, float(kills_val), 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		mtw.parallel().tween_method(func(v: float):
+			if is_instance_valid(_end_mvp_dmg): _end_mvp_dmg.text = "%d %s" % [int(round(v)), dmg_word]
+		, 0.0, float(dmg_val), 0.72).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		mtw.parallel().tween_method(func(v: float):
+			if is_instance_valid(_end_mvp_kills): _end_mvp_kills.text = "%d %s" % [int(round(v)), kill_word]
+		, 0.0, float(kills_val), 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 		# Subtle celebratory portrait bounce!
 		_end_mvp_icon.pivot_offset = Vector2(36, 39)

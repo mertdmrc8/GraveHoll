@@ -61,7 +61,7 @@ func _initialize() -> void:
 
 			for wi in n_waves:
 				var wcfg: Dictionary = waves[wi]
-				var w_scale := pow(1.078, float(wi)) * hp_m
+				var w_scale := pow(1.094, float(wi)) * hp_m
 				var eff_hp := 0.0
 				var bounty := 0.0
 				var avg_spd := 0.0
@@ -92,7 +92,7 @@ func _initialize() -> void:
 				if pressure < min_p: min_p = pressure; min_w = wi + 1
 				if pressure > 1.05: walls.append("W%d(%.2f)" % [wi + 1, pressure])
 				if wi >= 2 and pressure < 0.32: snoozes.append("W%d(%.2f)" % [wi + 1, pressure])
-				gold += bounty + float(24 + (wi + 1) * 4)
+				gold += bounty + float(18 + (wi + 1) * 3)
 
 			print("%-4s %-22s | len=%4dpx | W1=%.2f | min=%.2f(W%2d) | max=%.2f(W%2d) | EndGold=%5d | Walls=%s | Easy=%s" % [
 				lcfg["id"], lcfg["name"].substr(0, 22), int(avg_len), w1_p, min_p, min_w, max_p, max_w, int(gold),

@@ -5,6 +5,8 @@ signal died(enemy: EnemyEntity, gold_reward: int)
 signal reached_castle(enemy: EnemyEntity, lives_damage: int)
 signal boss_summon_requested(pos: Vector2, wp_idx: int, waypoints: Array[Vector2], enemy_type: String, count: int)
 signal boss_silence_requested(pos: Vector2, radius: float, duration: float)
+signal enemy_split_requested(pos: Vector2, wp_idx: int, waypoints: Array[Vector2], child_type: String, count: int)
+signal tower_hex_requested(pos: Vector2, radius: float, duration: float)
 
 enum AnimState { WALK, ATTACK, HURT }
 
@@ -16,12 +18,24 @@ var max_shield: float = 0.0
 var shield: float = 0.0
 var base_speed: float = 95.0
 var armor: float = 0.0
+var magic_resist: float = 0.0
+var phys_resist: float = 0.0
 var slow_resist: float = 0.0
 var gold_reward: int = 10
 var lives_damage: int = 1
 var is_flying: bool = false
 var is_boss: bool = false
 var is_golden: bool = false
+var is_split_child: bool = false
+var splits_into: String = ""
+var split_count: int = 0
+var disrupts_towers: bool = false
+var berserk_sprint: bool = false
+var stealth_timer: float = 0.0
+var _sprint_triggered: bool = false
+var _hex_cd: float = 4.2
+var _combo_bounty_paid: bool = false
+var _resist_pop_cd: float = 0.0
 var boss_skill: String = ""
 var is_enraged: bool = false
 var heals_allies: bool = false
@@ -94,12 +108,20 @@ func setup(p_id: String, waypoints: Array[Vector2], wave_scale: float, gs: GameS
 	shield = max_shield
 	base_speed = float(cfg["speed"])
 	armor = float(cfg["armor"])
+	magic_resist = float(cfg.get("magic_resist", 0.0))
+	phys_resist = float(cfg.get("phys_resist", 0.0))
 	slow_resist = float(cfg.get("slow_resist", 0.0))
 	gold_reward = int(cfg["gold"])
 	lives_damage = int(cfg["lives"])
 	is_flying = bool(cfg["flying"])
 	is_boss = bool(cfg["boss"])
-	is_golden = (not is_boss) and (randf() < 0.06)
+	splits_into = str(cfg.get("splits_into", ""))
+	split_count = int(cfg.get("split_count", 0))
+	disrupts_towers = bool(cfg.get("disrupts_towers", false))
+	berserk_sprint = bool(cfg.get("berserk_sprint", false))
+	stealth_timer = float(cfg.get("stealth_time", 0.0))
+	_hex_cd = randf_range(3.6, 5.4)
+	is_golden = (not is_boss) and (not is_split_child) and (randf() < 0.06)
 	if is_golden:
 		gold_reward = int(round(float(gold_reward) * 3.0))
 	boss_skill = str(cfg.get("boss_skill", ""))
@@ -168,6 +190,19 @@ func setup(p_id: String, waypoints: Array[Vector2], wave_scale: float, gs: GameS
 	_sprite.material = _shader_mat
 	add_child(_sprite)
 
+func is_targetable() -> bool:
+	return not is_dead and stealth_timer <= 0.0
+
+func reveal_stealth() -> void:
+	if stealth_timer <= 0.0:
+		return
+	stealth_timer = 0.0
+	if _sprite != null:
+		_sprite.modulate.a = 1.0
+	if _vfx_parent != null:
+		VfxBurst.spawn_ring(_vfx_parent, position + Vector2(0, -_sprite_height * 0.4), 56.0, Color(0.76, 0.48, 1.0, 0.90), 0.28, 3.2)
+		VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -_sprite_height - 12.0), Loc.t("AÇIĞA ÇIKTI!", "REVEALED!"), Color(0.84, 0.62, 1.0), 16, false)
+
 func trigger_attack_lunge(target_pos: Vector2) -> void:
 	if is_dead or stun_timer > 0.0:
 		return
@@ -189,6 +224,16 @@ func _process(delta: float) -> void:
 		slow_timer = maxf(0.0, slow_timer - delta)
 		if slow_timer <= 0.0:
 			slow_factor = 0.0
+	if _resist_pop_cd > 0.0:
+		_resist_pop_cd = maxf(0.0, _resist_pop_cd - delta)
+	if stealth_timer > 0.0:
+		stealth_timer = maxf(0.0, stealth_timer - delta)
+		if stealth_timer <= 0.0:
+			_sprite.modulate.a = 1.0
+			if _vfx_parent != null:
+				VfxBurst.spawn_ring(_vfx_parent, position + Vector2(0, -_sprite_height * 0.4), 52.0, Color(0.72, 0.45, 1.0, 0.85), 0.28, 3.0)
+		else:
+			_sprite.modulate.a = 0.34
 	if stun_timer > 0.0:
 		stun_timer = maxf(0.0, stun_timer - delta)
 	if burn_timer > 0.0:
@@ -214,6 +259,22 @@ func _process(delta: float) -> void:
 		if _heal_t <= 0.0:
 			_heal_t = 3.2
 			_pulse_heal()
+
+	# Elite Tower Hexer (B#7): periodically silences nearest 1 tower!
+	if disrupts_towers and not is_boss and stun_timer <= 0.0:
+		_hex_cd -= delta
+		if _hex_cd <= 0.0:
+			_hex_cd = 6.5
+			trigger_attack_lunge(position + _move_dir * 45.0)
+			tower_hex_requested.emit(position, 260.0, 2.2)
+
+	# Berserk Sprint (B#8): surges +55% speed when below 50% HP!
+	if berserk_sprint and not _sprint_triggered and hp <= max_hp * 0.50:
+		_sprint_triggered = true
+		base_speed *= 1.55
+		if _vfx_parent != null:
+			VfxBurst.spawn_ring(_vfx_parent, position, 82.0, Color(1.0, 0.28, 0.16, 0.92), 0.36, 4.5)
+			VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -_sprite_height - 16.0), Loc.t("DEPAR!", "SPRINT!"), Color(1.0, 0.42, 0.22), 18, true)
 
 	# Boss Special Abilities (#6 + Region 3 Frost King!)
 	if is_boss and not boss_skill.is_empty() and stun_timer <= 0.0:
@@ -448,7 +509,21 @@ func take_damage(raw_dmg: float, armor_pierce: float = 0.0, dmg_tag: String = "n
 	if acid_timer > 0.0:
 		dmg *= (1.0 + acid_vuln)
 
-	# Elemental Combos with Dopamine Callouts + Instant +5g Combo Bounty!
+	# Damage-Type Resistances (B#5): Magic-Resistant Golems/Armored vs Physical-Resistant Shadows/Casters!
+	var is_magic_dmg := dmg_tag in ["fire", "ice", "lightning", "acid", "dot"]
+	var is_phys_dmg := dmg_tag in ["normal", "stone", "ballista", "catapult", "seismic"]
+	if is_magic_dmg and magic_resist > 0.0:
+		dmg *= (1.0 - magic_resist)
+		if dmg_tag != "dot" and _resist_pop_cd <= 0.0 and _vfx_parent != null:
+			_resist_pop_cd = 1.6
+			VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -_sprite_height - 14.0), Loc.t("BÜYÜ DİR.!", "MAGIC RES!"), Color(0.78, 0.45, 1.0), 14, false)
+	elif is_phys_dmg and phys_resist > 0.0:
+		dmg *= (1.0 - phys_resist)
+		if _resist_pop_cd <= 0.0 and _vfx_parent != null:
+			_resist_pop_cd = 1.6
+			VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -_sprite_height - 14.0), Loc.t("FİZİK DİR.!", "PHYS RES!"), Color(0.62, 0.90, 1.0), 14, false)
+
+	# Elemental Combos with Smart Bounty Cap (A#1: +4g paid at most once per enemy!)
 	var triggered_combo := false
 	var combo_label := ""
 	var combo_col := Color(1.0, 0.92, 0.36)
@@ -471,11 +546,15 @@ func take_damage(raw_dmg: float, armor_pierce: float = 0.0, dmg_tag: String = "n
 
 	if triggered_combo:
 		_game_state.combos_triggered += 1
-		_game_state.add_gold(5)
+		var paid_now := not _combo_bounty_paid
+		if paid_now:
+			_combo_bounty_paid = true
+			_game_state.add_gold(4)
 		if _vfx_parent != null:
-			VfxBurst.spawn_ring(_vfx_parent, position + Vector2(0, -_sprite_height * 0.4), 76.0, combo_col, 0.32, 4.2)
-			VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -_sprite_height - 22.0), "%s +5g" % combo_label, combo_col, 19, true)
-			VfxBurst.spawn_gold_fountain(_vfx_parent, position + Vector2(0, -24.0), 2, false)
+			VfxBurst.spawn_ring(_vfx_parent, position + Vector2(0, -_sprite_height * 0.4), 72.0, combo_col, 0.30, 4.0)
+			if paid_now:
+				VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -_sprite_height - 22.0), "%s +4g" % combo_label, combo_col, 18, true)
+				VfxBurst.spawn_gold_fountain(_vfx_parent, position + Vector2(0, -24.0), 2, false)
 		if _game_state.combos_triggered >= 15 and _game_state.save_mgr != null:
 			_game_state.save_mgr.try_unlock_achievement("combo_15")
 
@@ -532,6 +611,11 @@ func take_damage(raw_dmg: float, armor_pierce: float = 0.0, dmg_tag: String = "n
 			VfxBurst.spawn_gold_fountain(_vfx_parent, position, coin_cnt, is_boss or is_golden)
 			if is_golden:
 				VfxBurst.spawn_ring(_vfx_parent, position + Vector2(0, -24.0), 125.0, Color(1.0, 0.88, 0.22, 0.95), 0.45, 5.5)
+		if not is_split_child and not splits_into.is_empty() and split_count > 0:
+			if _vfx_parent != null:
+				VfxBurst.spawn_ring(_vfx_parent, position, 95.0, Color(0.95, 0.72, 0.28, 0.92), 0.38, 4.8)
+				VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -_sprite_height - 10.0), Loc.t("BÖLÜNDÜ!", "SPLIT!"), Color(1.0, 0.76, 0.30), 19, true)
+			enemy_split_requested.emit(position, _wp_idx, _waypoints, splits_into, split_count)
 		if is_boss and _game_state.save_mgr != null:
 			_game_state.save_mgr.try_unlock_achievement("boss_slayer")
 		died.emit(self, reward)
@@ -552,7 +636,17 @@ func _draw() -> void:
 		var s_ratio := clampf(shield / max_shield, 0.0, 1.0)
 		draw_rect(Rect2(-bar_w * 0.5, y_top - 4.0, bar_w * s_ratio, 3.2), Color(0.46, 0.88, 1.0, 0.96))
 
-	var pip_x := -14.0
+	var pip_x := -18.0
+	if magic_resist >= 0.40:
+		# Vivid Purple Diamond = Magic Resistant!
+		var dp := Vector2(pip_x, y_top - 6.5)
+		draw_colored_polygon(PackedVector2Array([dp + Vector2(0, -4.8), dp + Vector2(4.4, 0), dp + Vector2(0, 4.8), dp + Vector2(-4.4, 0)]), Color(0.76, 0.36, 1.0))
+		pip_x += 10.0
+	if phys_resist >= 0.40:
+		# Spectral Cyan Ring = Physical Resistant!
+		draw_circle(Vector2(pip_x, y_top - 6.5), 4.0, Color(0.18, 0.32, 0.48, 0.90))
+		draw_arc(Vector2(pip_x, y_top - 6.5), 4.0, 0.0, TAU, 12, Color(0.62, 0.94, 1.0), 1.8, true)
+		pip_x += 10.0
 	if armor >= 0.30 and acid_timer <= 0.0:
 		draw_circle(Vector2(pip_x, y_top - 6.0), 3.6, Color(0.75, 0.82, 0.92)); pip_x += 9.0
 	if acid_timer > 0.0:
@@ -595,6 +689,15 @@ func _draw() -> void:
 			var cyc := fmod(fx_t * 0.75 + float(ai) * 0.5, 1.0)
 			var ap := Vector2(cos(fx_t + float(ai) * 3.1) * 12.0, -_sprite_height * 0.20 - cyc * 24.0)
 			draw_circle(ap, 2.5 + sin(cyc * PI) * 2.0, Color(0.45, 1.0, 0.24, (1.0 - cyc) * 0.85))
+	if stealth_timer > 0.0:
+		for si in 3:
+			var ang := fx_t * 2.2 + float(si) * TAU / 3.0
+			var sp := Vector2(cos(ang) * 18.0, -_sprite_height * 0.45 + sin(ang) * 10.0)
+			draw_circle(sp, 4.2, Color(0.62, 0.32, 0.95, 0.55))
+	if _sprint_triggered:
+		draw_set_transform(Vector2(0.0, 3.0), 0.0, Vector2(1.0, 0.45))
+		draw_arc(Vector2.ZERO, _sprite_height * 0.40, 0.0, TAU, 18, Color(1.0, 0.28, 0.16, 0.88), 3.0, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if slow_timer > 0.0 and not is_flying:
 		draw_set_transform(Vector2(0.0, 2.0), 0.0, Vector2(1.0, 0.45))
 		draw_arc(Vector2.ZERO, _sprite_height * 0.36, 0.0, TAU, 18, Color(0.48, 0.92, 1.0, 0.72), 2.8, true)

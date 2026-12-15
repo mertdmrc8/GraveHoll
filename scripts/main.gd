@@ -24,7 +24,7 @@ var _portal_banner: _PortalWavePreview
 var _drag_ghost: Sprite2D
 var _atmo_mat: ShaderMaterial
 var _early_call_timer: float = 0.0
-const EARLY_CALL_WINDOW := 14.0
+const EARLY_CALL_WINDOW := 22.0
 
 # Active map geometry (dynamically switches for Single, Dual-Bridge, and Forked maps!)
 var _active_pads: Array[Vector2] = []
@@ -294,6 +294,7 @@ func _on_level_selected(region_idx: int, level_idx: int) -> void:
 	_state.game_speed = 1.0
 	_hud.set_speed_label(1.0)
 	_clear_battlefield()
+	_early_call_timer = 0.0
 	var lcfg := _state.start_level(region_idx, level_idx)
 	_apply_level_layout(lcfg)
 	_has_active_battle = true
@@ -443,6 +444,11 @@ func _on_select_build_tower(tid: String) -> void:
 
 func _on_select_trap(tid: String) -> void:
 	if _state.is_in_menu or _state.is_game_over or not _state.is_trap_ready(tid):
+		return
+	var tcost: int = int(GameData.TRAPS[tid].get("cost", 0))
+	if _state.gold < tcost:
+		_audio.play("base_hit", -14.0, 0.04, 1.35)
+		VfxBurst.spawn_popup(_vfx_layer, _mouse_world + Vector2(0, -32), Loc.t("Yetersiz Altın! (%dg)", "Need %dg!") % tcost, Color(1.0, 0.40, 0.32), 18, false)
 		return
 	_hud.radial_wheel.close_wheel()
 	_build_tower_id = ""
@@ -603,7 +609,14 @@ func _execute_pad_drop(src_idx: int, dst_idx: int) -> void:
 	var force_swap := Input.is_key_pressed(KEY_SHIFT)
 	var minfo := src_tower.get_merge_info(dst_tower)
 	if not force_swap and minfo["valid"]:
-		var donor_inv := src_tower.total_invested
+		var merge_cost: int = int(minfo.get("cost", 0))
+		if merge_cost > 0 and not _state.spend_gold(merge_cost):
+			src_tower.modulate.a = 1.0
+			_audio.play("base_hit", -14.0, 0.04, 1.35)
+			VfxBurst.spawn_ring(_vfx_layer, _active_pads[dst_idx], 64.0, Color(1.0, 0.34, 0.28, 0.85), 0.30, 3.5)
+			VfxBurst.spawn_popup(_vfx_layer, _active_pads[dst_idx] + Vector2(0, -42), Loc.t("Birleştirme için %dg gerekli!", "Need %dg to merge!") % merge_cost, Color(1.0, 0.42, 0.32), 19, true)
+			return
+		var donor_inv := src_tower.total_invested + merge_cost
 		dst_tower.total_damage_dealt += src_tower.total_damage_dealt
 		dst_tower.total_kills += src_tower.total_kills
 		_pad_towers.erase(src_idx)
@@ -661,9 +674,9 @@ func _refresh_portal_preview() -> void:
 	_portal_banner.show_preview(_active_portal_positions, _state.current_wave + 1, items, has_boss, bonus_g, _early_call_timer / EARLY_CALL_WINDOW)
 
 func _calc_early_call_gold() -> int:
-	if _state.current_wave <= 0 or _early_call_timer <= 0.1:
+	if _state.current_wave <= 0 or _early_call_timer <= 0.5:
 		return 0
-	return maxi(10, int(round(lerpf(10.0, 40.0, clampf(_early_call_timer / EARLY_CALL_WINDOW, 0.0, 1.0)))))
+	return maxi(8, int(round(lerpf(8.0, 32.0, clampf(_early_call_timer / EARLY_CALL_WINDOW, 0.0, 1.0)))))
 
 func _start_next_wave() -> void:
 	if _state.is_in_menu or _state.is_game_over or _state.wave_active:
@@ -710,20 +723,47 @@ func _start_next_wave() -> void:
 	_spawn_queue.sort_custom(func(a, b): return float(a["time"]) < float(b["time"]))
 	_audio.play_music("boss" if has_boss else "battle")
 
-func _spawn_enemy(enemy_id: String, lane_idx: int = 0, custom_pos: Vector2 = Vector2.INF, custom_wp: int = -1, custom_lane: Array = []) -> void:
+func _spawn_enemy(enemy_id: String, lane_idx: int = 0, custom_pos: Vector2 = Vector2.INF, custom_wp: int = -1, custom_lane: Array = [], split_child: bool = false) -> void:
 	var e := EnemyEntity.new()
-	var wave_scale := pow(1.078, float(maxi(0, _state.current_wave - 1))) * _state.level_hp_mult
+	e.is_split_child = split_child
+	var wave_scale := pow(1.094, float(maxi(0, _state.current_wave - 1))) * _state.level_hp_mult
+	if split_child:
+		wave_scale *= 0.62
 	var lane_pts: Array[Vector2] = custom_lane if not custom_lane.is_empty() else _active_lanes[lane_idx % _active_lanes.size()]
 	e.setup(enemy_id, lane_pts, wave_scale, _state, _vfx_layer)
+	if split_child:
+		e.gold_reward = 3
 	if custom_pos != Vector2.INF:
-		e.position = custom_pos + Vector2(randf_range(-24, 24), randf_range(-20, 20))
+		e.position = custom_pos + Vector2(randf_range(-28, 28), randf_range(-22, 22))
 		e._wp_idx = maxi(1, custom_wp)
 	e.add_to_group("enemies")
 	e.died.connect(_on_enemy_died)
 	e.reached_castle.connect(_on_enemy_reached_castle)
 	e.boss_summon_requested.connect(_on_boss_summon)
 	e.boss_silence_requested.connect(_on_boss_silence)
+	e.enemy_split_requested.connect(_on_enemy_split)
+	e.tower_hex_requested.connect(_on_tower_hex)
 	_entities_layer.add_child(e)
+
+func _on_enemy_split(pos: Vector2, wp_idx: int, waypoints: Array[Vector2], child_type: String, count: int) -> void:
+	_audio.play("acid_splash", -7.0, 0.10)
+	for _i in count:
+		_spawn_enemy(child_type, 0, pos, wp_idx, waypoints, true)
+
+func _on_tower_hex(pos: Vector2, radius: float, duration: float) -> void:
+	var best_t: TowerEntity = null
+	var best_d := radius
+	for t in _pad_towers.values():
+		if is_instance_valid(t) and t.silence_timer <= 0.1:
+			var d := t.position.distance_to(pos)
+			if d < best_d:
+				best_d = d
+				best_t = t
+	if best_t != null:
+		best_t.apply_silence(duration)
+		_audio.play("rune_pulse", -6.0, 0.08, 0.72)
+		VfxBurst.spawn_lightning_chain(_vfx_layer, [pos + Vector2(0, -34), best_t.position + Vector2(0, -56)], Color(0.76, 0.30, 1.0))
+		VfxBurst.spawn_popup(_vfx_layer, best_t.position + Vector2(0, -96), Loc.t("LANETLENDİ!", "HEXED!"), Color(0.84, 0.44, 1.0), 18, true)
 
 func _on_boss_summon(pos: Vector2, wp_idx: int, waypoints: Array[Vector2], enemy_type: String, count: int) -> void:
 	_audio.play("rune_pulse", -4.0, 0.12)
@@ -831,20 +871,26 @@ func _process(delta: float) -> void:
 		if _spawn_queue.is_empty() and get_tree().get_nodes_in_group("enemies").is_empty():
 			_on_wave_cleared()
 	else:
-		if _early_call_timer > 0.0:
-			_early_call_timer = maxf(0.0, _early_call_timer - delta)
-			_portal_banner.update_early_bonus(_calc_early_call_gold(), _early_call_timer / EARLY_CALL_WINDOW)
-		if _state.auto_wave and _state.current_wave > 0 and _state.current_wave < _state.level_waves_total:
-			_auto_wave_timer -= delta
-			if _auto_wave_timer <= 0.0:
-				_start_next_wave()
+		if _state.current_wave > 0 and _state.current_wave < _state.level_waves_total:
+			if _early_call_timer > 0.0:
+				_early_call_timer = maxf(0.0, _early_call_timer - delta)
+				var eb := _calc_early_call_gold()
+				_portal_banner.update_early_bonus(eb, _early_call_timer / EARLY_CALL_WINDOW)
+				_hud.update_wave_countdown(_state.current_wave + 1, _early_call_timer, eb)
+				if _early_call_timer <= 0.0:
+					_start_next_wave()
+					return
+			if _state.auto_wave:
+				_auto_wave_timer -= delta
+				if _auto_wave_timer <= 0.0:
+					_start_next_wave()
 
 func _on_wave_cleared() -> void:
 	_state.wave_active = false
-	var base_bonus := 24 + _state.current_wave * 4
+	var base_bonus := 18 + _state.current_wave * 3
 	var is_perfect := not _state.leaked_this_wave
-	var perfect_bonus := (16 + _state.current_wave * 3) if is_perfect else 0
-	var interest_bonus := mini(35, int(floor(float(_state.gold) * 0.05)))
+	var perfect_bonus := (12 + _state.current_wave * 2) if is_perfect else 0
+	var interest_bonus := mini(20, int(floor(float(_state.gold) * 0.03)))
 	var total_bonus := base_bonus + perfect_bonus + interest_bonus
 	if is_perfect:
 		_state.perfect_waves += 1
@@ -1095,6 +1141,11 @@ func _try_build_tower(pad_idx: int, tid: String) -> void:
 func _deploy_trap(tid: String, pos: Vector2) -> void:
 	if not _state.is_trap_ready(tid):
 		return
+	var tcost: int = int(GameData.TRAPS[tid].get("cost", 0))
+	if tcost > 0 and not _state.spend_gold(tcost):
+		_audio.play("base_hit", -14.0, 0.04, 1.35)
+		VfxBurst.spawn_popup(_vfx_layer, pos + Vector2(0, -32), Loc.t("Yetersiz Altın! (%dg)", "Need %dg!") % tcost, Color(1.0, 0.40, 0.32), 18, false)
+		return
 	_state.trigger_trap_cooldown(tid)
 
 	if tid == "lightning":
@@ -1110,6 +1161,7 @@ func _deploy_trap(tid: String, pos: Vector2) -> void:
 			if node is EnemyEntity and not node.is_dead:
 				var en: EnemyEntity = node
 				if en.position.distance_to(pos) <= 180.0:
+					en.reveal_stealth()
 					en.take_damage(175.0 * _state.dmg_mult, 0.85, "lightning", true)
 					if not en.is_dead:
 						en.apply_stun(1.4)
@@ -1502,11 +1554,14 @@ class _PlacementPreview extends Node2D:
 					else:
 						var minfo := merge_src.get_merge_info(dst)
 						if minfo["valid"]:
+							var mcost: int = int(minfo.get("cost", 0))
+							var affordable := gs.gold >= mcost
+							var mcol: Color = minfo["color"] if affordable else Color(1.0, 0.34, 0.28)
 							# Only show floating preview badge on the currently hovered target pad (clean battlefield!)
 							var show_lbl: String = minfo["label"] if (i == p_idx or not show_move_swap) else ""
-							merge_highlights.append({"pos": pads[i], "col": minfo["color"], "label": show_lbl})
+							merge_highlights.append({"pos": pads[i], "col": mcol, "label": show_lbl})
 							if i == p_idx and show_move_swap:
-								drag_tether_col = minfo["color"]
+								drag_tether_col = mcol
 				elif show_move_swap:
 					if gs.wave_active:
 						if i == p_idx:

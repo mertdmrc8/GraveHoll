@@ -92,6 +92,7 @@ func _process(delta: float) -> void:
 				if node is EnemyEntity and not node.is_dead and not node.is_flying:
 					var en: EnemyEntity = node
 					if en.position.distance_to(position) <= 64.0:
+						en.reveal_stealth()
 						en.take_damage(26.0 * _game_state.dmg_mult, 0.45, "normal", false)
 						if not en.is_dead:
 							en.apply_slow(0.42, 1.2)

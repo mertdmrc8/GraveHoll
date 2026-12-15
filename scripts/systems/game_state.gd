@@ -286,10 +286,10 @@ func tick_traps(delta: float) -> void:
 
 func get_streak_bonus_pct(count: int = -1) -> int:
 	var c := kill_streak if count < 0 else count
-	if c >= 35: return 25
-	if c >= 20: return 18
-	if c >= 10: return 10
-	if c >= 5: return 5
+	if c >= 35: return 20
+	if c >= 20: return 14
+	if c >= 10: return 8
+	if c >= 5: return 4
 	return 0
 
 func register_kill_streak() -> Dictionary:

@@ -413,7 +413,15 @@ func _build_bestiary() -> void:
 		iv.alignment = BoxContainer.ALIGNMENT_CENTER
 		h.add_child(iv)
 
-		var tag := " [BOSS]" if is_boss else (Loc.t(" [UÇAN]", " [AIR]") if is_fly else "")
+		var tags: Array[String] = []
+		if is_boss: tags.append("BOSS")
+		if is_fly: tags.append(Loc.t("UÇAN", "AIR"))
+		if float(ec.get("magic_resist", 0.0)) >= 0.4: tags.append(Loc.t("BÜYÜ DİR.", "MAG RES"))
+		if float(ec.get("phys_resist", 0.0)) >= 0.4: tags.append(Loc.t("FİZİK DİR.", "PHY RES"))
+		if int(ec.get("split_count", 0)) > 0: tags.append(Loc.t("BÖLÜNÜR", "SPLIT"))
+		if float(ec.get("stealth_time", 0.0)) > 0.0: tags.append(Loc.t("GİZLİ", "STEALTH"))
+		if bool(ec.get("disrupts_towers", false)): tags.append(Loc.t("LANETÇİ", "HEX"))
+		var tag := (" [" + "/".join(tags.slice(0, 2)) + "]") if not tags.is_empty() else ""
 		var nl := Label.new()
 		nl.text = Loc.tr_str(ec["name"]) + tag
 		nl.clip_text = true
@@ -490,7 +498,7 @@ func _build_help_modal() -> void:
 		{
 			"title": "1. SÜRÜKLE-BIRAK & EVRENSEL BİRLEŞTİRME (MERGE)",
 			"col": Color(0.45, 0.94, 1.0),
-			"body": "• BOŞ PEDE SÜRÜKLE: Kuleyi ücretsiz taşı (sadece dalgalar arasında — dalga aktifken kule yeri değiştirilemez!).\n• AYNI KULEYE SÜRÜKLE: Ücretsiz Üst Seviye! (Svy 3 + 3 → SVY 4 EFSANEVİ!)\n• 8 ÖZEL HİBRİT ÇİFTİ: İki uyumlu kuleyi sürükle → Eşsiz Hibrit Kule doğar ve [M] Tarif Kitabında kalıcı olarak açılır!\n• DİĞER TÜM ÇİFTLER: Herhangi iki farklı kuleyi sürükle → EVRENSEL ELEMENTAL FÜZYON! (Hedef kule diğerinin elementini ve gücünü emer: Alevli, Buzul, Yıldırımlı, Asitli, Delici, Kuşatma, Sarsıcı, Rünlü!)\n• SHIFT + SÜRÜKLE: Dalgalar arasında iki kulenin yerini değiştir."
+			"body": "• BOŞ PEDE SÜRÜKLE: Kuleyi ücretsiz taşı (sadece dalgalar arasında — dalga aktifken kule yeri değiştirilemez!).\n• AYNI KULEYE SÜRÜKLE: Üst Seviye Dövme (30g / 50g / 80g → SVY 4 EFSANEVİ!).\n• 8 ÖZEL HİBRİT ÇİFTİ (65g): Uyumlu iki kuleyi sürükle → Eşsiz Hibrit Kule doğar ve [M] Tarif Kitabında kalıcı açılır!\n• EVRENSEL ELEMENTAL FÜZYON (45g): Diğer tüm farklı ikililer elementini hedef kuleye aktarır!\n• SHIFT + SÜRÜKLE: Dalgalar arasında iki kulenin yerini değiştir."
 		},
 		{
 			"title": "2. KONTROLLER, TUZAKLAR & KAMERA",
@@ -505,7 +513,7 @@ func _build_help_modal() -> void:
 		{
 			"title": "4. ELEMENTAL KOMBOLAR, UÇANLAR & BOSSLAR",
 			"col": Color(1.0, 0.58, 0.34),
-			"body": "• DONMUŞ + SİSMİK/MANCINIK: +%60 Parçalama Hasarı!\n• ASİT + ATEŞ: +%55 Kimyasal Patlama Hasarı!\n• DONMUŞ + ŞİMŞEK: +%45 İletken Şok + Ekstra Sersemletme!\n• UÇAN DÜŞMANLAR: Sadece Kara kuleleri (Sismik) vuramaz — Balista, Şimşek ve Taş Karakol kur!\n• BÖLGE BOSSLARI: Nekromanser iskelet çağırır; Savaş Şefi, Volkan Lordu ve Buz Kralı yakındaki kuleleri geçici susturur/dondurur — kulelerini yayarak kur!"
+			"body": "• BÜYÜ / FİZİK DİRENCİ: Mor elmaslı Golem/Zırhlılar büyüye (%60), mavi halkalı Gölge/Büyücüler fiziğe (%60) dirençlidir — karma kule kur!\n• BÖLÜNENLER & GİZLİLER: Golem/Yeti ölünce 3 hızlı yaratığa bölünür; Gölge birimleri ilk 3.8sn gizlenir (Diken/Yıldırım açığa çıkarır!).\n• ELİT LANETÇİ & DEPAR: Büyücüler yakındaki kuleyi geçici susturur; Orklar ve Kurtlar <%50 canda depar atar!\n• 22SN HAZIRLIK SAYACI: 1. dalgadan sonra süre bitince sıradaki dalga otomatik gelir (erken çağırırsan bonus altın!)."
 		},
 	]
 

@@ -170,7 +170,14 @@ func _initialize() -> void:
 			await process_frame
 			await process_frame
 			failed += _audit_tree(hud._root, screen, prefix + " VictoryShowcase")
-			hud._end_overlay.visible = false
+			# Regression check: Play Again after defeat MUST hide _end_overlay cleanly!
+			hud.show_end_screen(false, {})
+			await process_frame
+			hud.show_campaign_map(false, false)
+			await process_frame
+			if hud._end_overlay.visible:
+				failed += 1
+				push_error("[%s] Regression: _end_overlay stayed visible after Play Again!" % prefix)
 
 			# Screen 5..10: All Modals (Skill Tree, Bestiary, Achievements, Help, Update Center, Pause/Settings)
 			hud.modals.open_skill_tree()
