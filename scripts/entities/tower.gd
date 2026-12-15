@@ -296,23 +296,38 @@ func get_merge_info(other: TowerEntity) -> Dictionary:
 			}
 		return {"valid": false}
 
-	# 2. Dedicated 8 Signature Hybrid Recipes (65g Forge Cost!)
+	# 2. Dedicated 8 Signature Hybrid Recipes (65g Forge Cost — NEVER downgrades level!)
 	var hid := GameData.find_hybrid_recipe(tower_id, other.tower_id)
 	if not hid.is_empty():
 		var hname: String = GameData.TOWERS[hid]["name"]
-		var res_lvl := mini(2, maxi(level, other.level))
+		var res_lvl := mini(3, maxi(level, other.level))
 		return {
 			"valid": true, "kind": "hybrid", "result_id": hid, "result_level": res_lvl,
 			"infusion_id": "", "cost": 65, "label": "HİBRİT: %s (-65g)" % hname, "color": Color(0.42, 0.94, 1.0),
 		}
 
-	# 3. UNIVERSAL ELEMENTAL FUSION (45g Forge Cost!)
+	# 3. UNIVERSAL ELEMENTAL FUSION (45g Forge Cost — STRICTLY forbids no-op / wasted merges!)
 	var donor_elem := _resolve_donor_element()
 	if donor_elem == other.tower_id and GameData.INFUSIONS.has(infused_id):
 		donor_elem = infused_id
+	var top_lvl := maxi(level, other.level)
+	var res_lvl := top_lvl
+	if other.infused_id.is_empty():
+		# Fresh infusion onto an uninfused tower (always grants a brand-new element!)
+		res_lvl = top_lvl
+	else:
+		# Target is already infused: ONLY valid if it strictly advances tier (up to Lv.4)!
+		if top_lvl >= 3:
+			return {"valid": false}
+		res_lvl = top_lvl + 1
+
+	# Final mathematical guard: NEVER allow a merge that leaves level AND infusion unchanged!
+	if res_lvl <= other.level and donor_elem == other.infused_id:
+		return {"valid": false}
+
 	var inf_cfg: Dictionary = GameData.INFUSIONS[donor_elem]
 	var other_name: String = GameData.TOWERS[other.tower_id]["name"]
-	var res_lvl := mini(3, maxi(level, other.level) + (1 if other.infused_id == donor_elem else 0))
+	var lvl_tag := (" Sv.%d" % (res_lvl + 1)) if res_lvl > other.level else ""
 	return {
 		"valid": true,
 		"kind": "infusion",
@@ -320,7 +335,7 @@ func get_merge_info(other: TowerEntity) -> Dictionary:
 		"result_level": res_lvl,
 		"infusion_id": donor_elem,
 		"cost": 45,
-		"label": "FÜZYON: %s %s (-45g)" % [inf_cfg["prefix"], other_name],
+		"label": "FÜZYON: %s %s%s (-45g)" % [inf_cfg["prefix"], other_name, lvl_tag],
 		"color": inf_cfg["color"],
 	}
 

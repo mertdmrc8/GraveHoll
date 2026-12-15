@@ -1652,6 +1652,12 @@ func _on_wave_changed(wave_idx: int, total: int, title: String, active: bool) ->
 	_lbl_wave_title.text = Loc.tr_str(title)
 	_btn_wave.disabled = active or wave_idx >= total
 	_btn_wave.text = Loc.t("SAVAŞ\nSÜRÜYOR", "BATTLE\nACTIVE") if active else (Loc.t("DALGA %d\nBAŞLAT", "START\nWAVE %d") % (wave_idx + 1))
+	if _bottom_dock != null:
+		_bottom_dock.modulate = Color(0.68, 0.65, 0.62) if active else Color.WHITE
+	for tid in _tower_buttons.keys():
+		var info: Dictionary = _tower_buttons[tid]
+		var btn: Button = info["btn"]
+		btn.disabled = active
 
 func update_wave_countdown(next_wave: int, rem_sec: float, early_bonus: int) -> void:
 	if _btn_wave == null or _btn_wave.disabled:
@@ -1742,19 +1748,30 @@ func show_inspector(tower: TowerEntity, has_merge_partner: bool = false, merge_m
 		_btn_target.visible = true
 		_btn_target.text = tower.get_target_mode_label()
 
-	if tower.can_upgrade():
-		var ucost := tower.get_upgrade_cost()
-		_btn_upgrade.text = "%s (%dg)" % [Loc.t("Geliştir", "Upgrade"), ucost]
-		_btn_upgrade.disabled = _gs.gold < ucost
-	elif tower.level == 2:
-		_btn_upgrade.text = Loc.t("Merge → Sv.4", "Merge → Lv.4")
+	var locked := _gs.wave_active
+	if locked:
+		_btn_upgrade.text = Loc.t("Kilitli (Dalga)", "Locked (Wave)")
 		_btn_upgrade.disabled = true
+		_btn_merge.text = Loc.t("Kilitli", "Locked")
+		_btn_merge.disabled = true
+		_btn_target.disabled = true
+		_btn_sell.disabled = true
 	else:
-		_btn_upgrade.text = Loc.t("Maks Sv.4", "Max Lv.4")
-		_btn_upgrade.disabled = true
+		if tower.can_upgrade():
+			var ucost := tower.get_upgrade_cost()
+			_btn_upgrade.text = "%s (%dg)" % [Loc.t("Geliştir", "Upgrade"), ucost]
+			_btn_upgrade.disabled = _gs.gold < ucost
+		elif tower.level == 2:
+			_btn_upgrade.text = Loc.t("Merge → Sv.4", "Merge → Lv.4")
+			_btn_upgrade.disabled = true
+		else:
+			_btn_upgrade.text = Loc.t("Maks Sv.4", "Max Lv.4")
+			_btn_upgrade.disabled = true
 
-	_btn_merge.disabled = not has_merge_partner
-	_btn_merge.text = Loc.t("Hedef Seç...", "Pick Target...") if merge_mode_active else Loc.t("Birleştir", "Merge")
+		_btn_merge.disabled = not has_merge_partner
+		_btn_merge.text = Loc.t("Hedef Seç...", "Pick Target...") if merge_mode_active else Loc.t("Birleştir", "Merge")
+		_btn_target.disabled = false
+		_btn_sell.disabled = false
 	_btn_sell.text = "+%dg" % tower.get_sell_value()
 	_inspector_panel.visible = true
 

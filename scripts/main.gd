@@ -24,7 +24,7 @@ var _portal_banner: _PortalWavePreview
 var _drag_ghost: Sprite2D
 var _atmo_mat: ShaderMaterial
 var _early_call_timer: float = 0.0
-const EARLY_CALL_WINDOW := 22.0
+const EARLY_CALL_WINDOW := 28.0
 
 # Active map geometry (dynamically switches for Single, Dual-Bridge, and Forked maps!)
 var _active_pads: Array[Vector2] = []
@@ -420,8 +420,15 @@ func _cancel_all_modes() -> void:
 	_hud.highlight_trap("")
 	_deselect_tower()
 
+func _notify_wave_tower_locked(pos: Vector2) -> void:
+	_audio.play("base_hit", -14.0, 0.04, 1.35)
+	VfxBurst.spawn_popup(_vfx_layer, pos + Vector2(0, -40), Loc.t("Dalga aktifken kulelere müdahale edilemez!", "Towers locked during active wave!"), Color(1.0, 0.42, 0.34), 19, true)
+
 func _on_dock_drag_started(tid: String) -> void:
 	if _state.is_in_menu or _state.is_game_over or _hud.is_any_modal_open():
+		return
+	if _state.wave_active:
+		_notify_wave_tower_locked(_mouse_world)
 		return
 	_hud.radial_wheel.close_wheel()
 	_active_trap_id = ""
@@ -433,6 +440,9 @@ func _on_dock_drag_started(tid: String) -> void:
 
 func _on_select_build_tower(tid: String) -> void:
 	if _state.is_in_menu or _state.is_game_over:
+		return
+	if _state.wave_active:
+		_notify_wave_tower_locked(_mouse_world)
 		return
 	_hud.radial_wheel.close_wheel()
 	_active_trap_id = ""
@@ -485,7 +495,7 @@ func _select_tower(t: TowerEntity, open_wheel: bool = false) -> void:
 	_selected_tower._update_outline_shader()
 	_selected_tower.queue_redraw()
 	_refresh_selected_inspector()
-	if open_wheel:
+	if open_wheel and not _state.wave_active:
 		_hud.radial_wheel.open_tower_wheel(_world_to_screen(t.position), t, _has_any_merge_partner(t))
 
 func _has_any_merge_partner(t: TowerEntity) -> bool:
@@ -504,6 +514,9 @@ func _refresh_selected_inspector() -> void:
 		_hud.show_inspector(null)
 
 func _on_toggle_click_merge_mode() -> void:
+	if _state.wave_active:
+		_notify_wave_tower_locked(_selected_tower.position if is_instance_valid(_selected_tower) else _mouse_world)
+		return
 	if _selected_tower == null or not is_instance_valid(_selected_tower):
 		return
 	if _click_merge_source == _selected_tower:
@@ -513,6 +526,9 @@ func _on_toggle_click_merge_mode() -> void:
 	_refresh_selected_inspector()
 
 func _on_upgrade_selected_tower() -> void:
+	if _state.wave_active:
+		_notify_wave_tower_locked(_selected_tower.position if is_instance_valid(_selected_tower) else _mouse_world)
+		return
 	if _selected_tower == null or not is_instance_valid(_selected_tower) or not _selected_tower.can_upgrade():
 		return
 	var cost := _selected_tower.get_upgrade_cost()
@@ -523,6 +539,9 @@ func _on_upgrade_selected_tower() -> void:
 	_refresh_selected_inspector()
 
 func _on_sell_selected_tower() -> void:
+	if _state.wave_active:
+		_notify_wave_tower_locked(_selected_tower.position if is_instance_valid(_selected_tower) else _mouse_world)
+		return
 	if _selected_tower == null or not is_instance_valid(_selected_tower):
 		return
 	var refund := _selected_tower.get_sell_value()
@@ -540,6 +559,9 @@ func _on_sell_selected_tower() -> void:
 	_state.update_synergies(_pad_towers.values())
 
 func _on_cycle_selected_target() -> void:
+	if _state.wave_active:
+		_notify_wave_tower_locked(_selected_tower.position if is_instance_valid(_selected_tower) else _mouse_world)
+		return
 	if _selected_tower == null or not is_instance_valid(_selected_tower):
 		return
 	_selected_tower.cycle_target_mode()
@@ -583,6 +605,10 @@ func _execute_pad_drop(src_idx: int, dst_idx: int) -> void:
 		return
 	var src_tower: TowerEntity = _pad_towers[src_idx]
 	if not is_instance_valid(src_tower):
+		return
+	if _state.wave_active:
+		src_tower.modulate.a = 1.0
+		_notify_wave_tower_locked(_active_pads[dst_idx])
 		return
 
 	if not _pad_towers.has(dst_idx):
@@ -690,11 +716,22 @@ func _start_next_wave() -> void:
 		if not _active_portal_positions.is_empty():
 			VfxBurst.spawn_popup(_vfx_layer, _active_portal_positions[0] + Vector2(90, -55), "+%dg ERKEN ÇAĞIR!" % early_bonus, Color(1.0, 0.90, 0.28), 22, true)
 	_early_call_timer = 0.0
+	if _pad_press_idx >= 0 and _pad_towers.has(_pad_press_idx) and is_instance_valid(_pad_towers[_pad_press_idx]):
+		_pad_towers[_pad_press_idx].modulate.a = 1.0
+	_dock_drag_id = ""
+	_dock_dragging = false
+	_pad_press_idx = -1
+	_pad_dragging = false
+	_build_tower_id = ""
+	_click_merge_source = null
+	_drag_ghost.visible = false
+	_hud.highlight_build_tower("")
 	_hud.radial_wheel.close_wheel()
 	_portal_banner.hide_preview()
 	_road_chevrons.visible = false
 	_state.current_wave += 1
 	_state.wave_active = true
+	_refresh_selected_inspector()
 	_state.leaked_this_wave = false
 	_boss_killed_this_wave = false
 	var waves := GameData.get_waves_for(_state.current_wave_set)
@@ -940,7 +977,7 @@ func _update_hover_and_drag_preview() -> void:
 	_mouse_world = get_global_mouse_position()
 	_hovered_pad = _find_pad_near(_mouse_world, 78.0)
 
-	if _pad_press_idx >= 0 and not _pad_dragging:
+	if _pad_press_idx >= 0 and not _pad_dragging and not _state.wave_active:
 		if _mouse_world.distance_to(_pad_press_pos) > 8.0 and _pad_towers.has(_pad_press_idx):
 			_pad_dragging = true
 			_hud.radial_wheel.close_wheel()
@@ -1107,9 +1144,15 @@ func _handle_world_press(pos: Vector2) -> void:
 	# 3. Clicked on a Pad
 	if clicked_pad >= 0:
 		if _pad_towers.has(clicked_pad):
+			if _state.wave_active:
+				_select_tower(_pad_towers[clicked_pad], false)
+				return
 			_pad_press_idx = clicked_pad
 			_pad_press_pos = pos
 			_pad_dragging = false
+			return
+		if _state.wave_active:
+			_notify_wave_tower_locked(_active_pads[clicked_pad])
 			return
 		if not _build_tower_id.is_empty():
 			_try_build_tower(clicked_pad, _build_tower_id)
@@ -1123,6 +1166,9 @@ func _handle_world_press(pos: Vector2) -> void:
 	_deselect_tower()
 
 func _try_build_tower(pad_idx: int, tid: String) -> void:
+	if _state.wave_active:
+		_notify_wave_tower_locked(_active_pads[pad_idx])
+		return
 	var cost: int = int(GameData.TOWERS[tid]["cost"])
 	if not _state.spend_gold(cost):
 		VfxBurst.spawn_popup(_vfx_layer, _active_pads[pad_idx] + Vector2(0, -32), "Yetersiz Altın!", Color(1.0, 0.35, 0.30), 19, false)

@@ -498,7 +498,7 @@ func _build_help_modal() -> void:
 		{
 			"title": "1. SÜRÜKLE-BIRAK & EVRENSEL BİRLEŞTİRME (MERGE)",
 			"col": Color(0.45, 0.94, 1.0),
-			"body": "• BOŞ PEDE SÜRÜKLE: Kuleyi ücretsiz taşı (sadece dalgalar arasında — dalga aktifken kule yeri değiştirilemez!).\n• AYNI KULEYE SÜRÜKLE: Üst Seviye Dövme (30g / 50g / 80g → SVY 4 EFSANEVİ!).\n• 8 ÖZEL HİBRİT ÇİFTİ (65g): Uyumlu iki kuleyi sürükle → Eşsiz Hibrit Kule doğar ve [M] Tarif Kitabında kalıcı açılır!\n• EVRENSEL ELEMENTAL FÜZYON (45g): Diğer tüm farklı ikililer elementini hedef kuleye aktarır!\n• SHIFT + SÜRÜKLE: Dalgalar arasında iki kulenin yerini değiştir."
+			"body": "• DALGA KİLİDİ: Dalga aktifken kule kurulamaz, taşınamaz, birleştirilemez veya değiştirilemez — tüm savunmanı 28sn hazırlık aşamasında kur!\n• AYNI KULEYE SÜRÜKLE: Üst Seviye Dövme (30g / 50g / 80g → SVY 4 EFSANEVİ!).\n• 8 ÖZEL HİBRİT ÇİFTİ (65g): Uyumlu iki kuleyi sürükle → Eşsiz Hibrit Kule doğar ve [M] Tarif Kitabında kalıcı açılır!\n• EVRENSEL ELEMENTAL FÜZYON (45g): Farklı kuleler elementini aktarır (Sv.4 dolu kuleler boşa kule yutmaz!).\n• SHIFT + SÜRÜKLE: Dalgalar arasında iki kulenin yerini değiştir."
 		},
 		{
 			"title": "2. KONTROLLER, TUZAKLAR & KAMERA",
@@ -513,7 +513,7 @@ func _build_help_modal() -> void:
 		{
 			"title": "4. ELEMENTAL KOMBOLAR, UÇANLAR & BOSSLAR",
 			"col": Color(1.0, 0.58, 0.34),
-			"body": "• BÜYÜ / FİZİK DİRENCİ: Mor elmaslı Golem/Zırhlılar büyüye (%60), mavi halkalı Gölge/Büyücüler fiziğe (%60) dirençlidir — karma kule kur!\n• BÖLÜNENLER & GİZLİLER: Golem/Yeti ölünce 3 hızlı yaratığa bölünür; Gölge birimleri ilk 3.8sn gizlenir (Diken/Yıldırım açığa çıkarır!).\n• ELİT LANETÇİ & DEPAR: Büyücüler yakındaki kuleyi geçici susturur; Orklar ve Kurtlar <%50 canda depar atar!\n• 22SN HAZIRLIK SAYACI: 1. dalgadan sonra süre bitince sıradaki dalga otomatik gelir (erken çağırırsan bonus altın!)."
+			"body": "• BÜYÜ / FİZİK DİRENCİ: Mor elmaslı Golem/Zırhlılar büyüye (%60), mavi halkalı Gölge/Büyücüler fiziğe (%60) dirençlidir — karma kule kur!\n• BÖLÜNENLER & GİZLİLER: Golem/Yeti ölünce 3 hızlı yaratığa bölünür; Gölge birimleri ilk 3.8sn gizlenir (Diken/Yıldırım açığa çıkarır!).\n• ELİT LANETÇİ & DEPAR: Büyücüler yakındaki kuleyi geçici susturur; Orklar ve Kurtlar <%50 canda depar atar!\n• 28SN HAZIRLIK SAYACI: 1. dalgadan sonra süre bitince sıradaki dalga otomatik gelir (erken çağırırsan bonus altın!)."
 		},
 	]
 
