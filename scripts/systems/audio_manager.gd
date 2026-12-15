@@ -33,10 +33,11 @@ const POOL_SIZE := 24
 const SFX_LIST := [
 	"stone_shot", "fire_shot", "boom", "ice_shot", "lightning_zap",
 	"ballista_shot", "seismic_slam", "acid_splash", "rune_pulse",
-	"build", "upgrade", "coin", "hit", "wave_horn", "card_pick", "base_hit"
+	"build", "upgrade", "coin", "hit", "wave_horn", "card_pick", "base_hit",
+	"victory_fanfare", "defeat_dirge"
 ]
 
-const UI_KEYS := ["build", "upgrade", "coin", "card_pick"]
+const UI_KEYS := ["build", "upgrade", "coin", "card_pick", "victory_fanfare", "defeat_dirge"]
 
 # Per-key minimum cooldown (ms) to prevent machine-gun buzzing & phase clipping
 const KEY_COOLDOWN_MS: Dictionary = {
@@ -259,6 +260,11 @@ func play(key: String, volume_db: float = -6.0, pitch_jitter: float = 0.06, base
 	p.play()
 	if key in ["wave_horn", "base_hit"]:
 		duck_music(-7.0, 0.50)
+
+func play_jingle(won: bool) -> void:
+	# E9: Softly dip active battle music and play Victory Fanfare or Defeat Dirge!
+	duck_music(-18.0, 2.8)
+	play("victory_fanfare" if won else "defeat_dirge", -3.0, 0.0, 1.0)
 
 func toggle_mute() -> bool:
 	muted = not muted

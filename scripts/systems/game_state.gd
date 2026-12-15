@@ -20,9 +20,13 @@ var current_level_idx: int = 0
 var current_level_id: String = "1-1"
 var current_level_name: String = "1-1 Dolambaçlı Vadi"
 var current_wave_set: String = "region1"
+var is_endless: bool = false
+var endless_slot: int = -1
 var level_waves_total: int = 10
 var level_hp_mult: float = 1.15
 var level_spd_mult: float = 1.05
+var wave_enemies_total: int = 0
+var wave_enemies_remaining: int = 0
 
 var gold: int = 165
 var lives: int = 20
@@ -87,6 +91,8 @@ func start_level(region_idx: int, level_idx: int) -> Dictionary:
 	current_level_id = lcfg["id"]
 	current_level_name = "%s %s" % [lcfg["id"], lcfg["name"]]
 	current_wave_set = str(lcfg.get("wave_set", "region1"))
+	is_endless = bool(lcfg.get("endless", false))
+	endless_slot = int(lcfg.get("endless_slot", -1))
 	level_waves_total = int(lcfg.get("waves_count", 10))
 	var dcfg: Dictionary = GameData.DIFFICULTIES[difficulty_id]
 	level_hp_mult = float(lcfg.get("hp_mult", 1.15)) * float(dcfg["hp_mult"])
@@ -234,7 +240,7 @@ func record_victory_stars() -> int:
 	var dcfg: Dictionary = GameData.DIFFICULTIES[difficulty_id]
 	var total_stars := mini(3, stars)
 	if save_mgr != null:
-		save_mgr.record_level_stars(current_level_id, total_stars)
+		save_mgr.record_level_stars(current_level_id, total_stars, difficulty_id)
 		save_mgr.try_unlock_achievement("first_win")
 		if lives >= max_lives:
 			save_mgr.try_unlock_achievement("flawless")

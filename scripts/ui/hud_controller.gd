@@ -45,6 +45,20 @@ var _lbl_lives: Label
 var _lbl_gold: Label
 var _lbl_wave: Label
 var _lbl_wave_title: Label
+var _wave_prog_bar: ProgressBar
+var _wave_rem_lbl: Label
+var _boss_bar_panel: PanelContainer
+var _boss_bar_icon: TextureRect
+var _boss_bar_name: Label
+var _boss_bar_hp: ProgressBar
+var _boss_bar_hp_lbl: Label
+var _boss_bar_badge: Label
+var _enemy_hover_panel: PanelContainer
+var _enemy_hover_title: Label
+var _enemy_hover_stats: Label
+var _enemy_hover_traits: Label
+var _low_hp_vignette: Panel
+var _low_hp_pulse_t: float = 0.0
 var _btn_wave: Button
 var _btn_auto: Button
 var _btn_speed: Button
@@ -64,6 +78,10 @@ var _insp_icon: TextureRect
 var _insp_title: Label
 var _insp_stats: Label
 var _insp_dps: Label
+var _insp_upgrade_preview: Label
+var _insp_current_tower: TowerEntity = null
+var _sell_confirm_tower: TowerEntity = null
+var _sell_confirm_timer: float = 0.0
 var _btn_upgrade: Button
 var _btn_merge: Button
 var _btn_target: Button
@@ -100,6 +118,7 @@ var _end_mvp_icon: TextureRect
 var _end_mvp_name: Label
 var _end_mvp_dmg: Label
 var _end_mvp_kills: Label
+var _end_top3_box: VBoxContainer
 var _wave_banner: PanelContainer
 var _wave_banner_lbl: Label
 
@@ -312,6 +331,33 @@ func _build_ui() -> void:
 	UiTheme.style_label(_lbl_wave_title, 11, UiTheme.COL_PARCHMENT_DIM, false, 2)
 	wave_box.add_child(_lbl_wave_title)
 
+	# E14: Compact Wave Enemy Progress Bar & Remaining Counter inside Wave Crest
+	var wp_row := HBoxContainer.new()
+	wp_row.add_theme_constant_override("separation", 6)
+	wp_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	wave_box.add_child(wp_row)
+
+	_wave_prog_bar = ProgressBar.new()
+	_wave_prog_bar.custom_minimum_size = Vector2(118, 7)
+	_wave_prog_bar.max_value = 1.0
+	_wave_prog_bar.value = 0.0
+	_wave_prog_bar.show_percentage = false
+	_wave_prog_bar.visible = false
+	var wp_bg := StyleBoxFlat.new()
+	wp_bg.bg_color = Color(0.10, 0.08, 0.07, 0.90)
+	wp_bg.set_corner_radius_all(3)
+	var wp_fill := StyleBoxFlat.new()
+	wp_fill.bg_color = Color(0.95, 0.34, 0.24, 0.96)
+	wp_fill.set_corner_radius_all(3)
+	_wave_prog_bar.add_theme_stylebox_override("background", wp_bg)
+	_wave_prog_bar.add_theme_stylebox_override("fill", wp_fill)
+	wp_row.add_child(_wave_prog_bar)
+
+	_wave_rem_lbl = Label.new()
+	_wave_rem_lbl.visible = false
+	UiTheme.style_label(_wave_rem_lbl, 11, Color(1.0, 0.80, 0.62), true, 2)
+	wp_row.add_child(_wave_rem_lbl)
+
 	# =========================================================================
 	# 1B. TOP-RIGHT FLOATING STONE & BRONZE UTILITY PLAQUE
 	# =========================================================================
@@ -370,9 +416,9 @@ func _build_ui() -> void:
 
 	_btn_speed = Button.new()
 	_btn_speed.focus_mode = Control.FOCUS_NONE
-	_btn_speed.text = "1x"
-	_btn_speed.custom_minimum_size = Vector2(54, 42)
-	UiTheme.style_button(_btn_speed, "stone", 13)
+	_btn_speed.text = "1x [F]"
+	_btn_speed.custom_minimum_size = Vector2(72, 42)
+	UiTheme.style_button(_btn_speed, "stone", 12)
 	_btn_speed.pressed.connect(func(): speed_cycled.emit())
 	tr_h.add_child(_btn_speed)
 
@@ -458,6 +504,110 @@ func _build_ui() -> void:
 	_wave_banner_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	UiTheme.style_parchment_label(_wave_banner_lbl, 19)
 	_wave_banner.add_child(_wave_banner_lbl)
+
+	# E8: Top-Center Boss Health Bar Plaque (visible whenever a Boss is on the battlefield!)
+	_boss_bar_panel = PanelContainer.new()
+	_boss_bar_panel.anchor_left = 0.5; _boss_bar_panel.anchor_right = 0.5
+	_boss_bar_panel.anchor_top = 0.0; _boss_bar_panel.anchor_bottom = 0.0
+	_boss_bar_panel.offset_left = -265; _boss_bar_panel.offset_right = 265
+	_boss_bar_panel.offset_top = 12; _boss_bar_panel.offset_bottom = 78
+	_boss_bar_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar_panel.visible = false
+	_boss_bar_panel.add_theme_stylebox_override("panel", UiTheme.panel_stone(true, Color(1.0, 0.78, 0.72), 14, 8))
+	root.add_child(_boss_bar_panel)
+
+	var bb_h := HBoxContainer.new()
+	bb_h.add_theme_constant_override("separation", 10)
+	bb_h.alignment = BoxContainer.ALIGNMENT_CENTER
+	bb_h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar_panel.add_child(bb_h)
+
+	_boss_bar_icon = TextureRect.new()
+	_boss_bar_icon.custom_minimum_size = Vector2(44, 44)
+	_boss_bar_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_boss_bar_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_boss_bar_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bb_h.add_child(_boss_bar_icon)
+
+	var bb_v := VBoxContainer.new()
+	bb_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bb_v.add_theme_constant_override("separation", 4)
+	bb_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bb_h.add_child(bb_v)
+
+	var bb_top := HBoxContainer.new()
+	bb_top.add_theme_constant_override("separation", 8)
+	bb_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bb_v.add_child(bb_top)
+
+	_boss_bar_name = Label.new()
+	_boss_bar_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_boss_bar_name.clip_text = true
+	_boss_bar_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiTheme.style_label(_boss_bar_name, 15, Color(1.0, 0.42, 0.34), true, 3)
+	bb_top.add_child(_boss_bar_name)
+
+	_boss_bar_badge = Label.new()
+	UiTheme.style_label(_boss_bar_badge, 12, UiTheme.COL_GOLD, true, 2)
+	bb_top.add_child(_boss_bar_badge)
+
+	_boss_bar_hp_lbl = Label.new()
+	UiTheme.style_label(_boss_bar_hp_lbl, 13, UiTheme.COL_PARCHMENT, true, 2)
+	bb_top.add_child(_boss_bar_hp_lbl)
+
+	_boss_bar_hp = ProgressBar.new()
+	_boss_bar_hp.custom_minimum_size = Vector2(0, 14)
+	_boss_bar_hp.max_value = 100.0
+	_boss_bar_hp.value = 100.0
+	_boss_bar_hp.show_percentage = false
+	_boss_bar_hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bhp_bg := StyleBoxFlat.new()
+	bhp_bg.bg_color = Color(0.12, 0.04, 0.05, 0.96)
+	bhp_bg.set_corner_radius_all(5)
+	var bhp_fill := StyleBoxFlat.new()
+	bhp_fill.bg_color = Color(0.92, 0.16, 0.16, 0.98)
+	bhp_fill.set_corner_radius_all(5)
+	_boss_bar_hp.add_theme_stylebox_override("background", bhp_bg)
+	_boss_bar_hp.add_theme_stylebox_override("fill", bhp_fill)
+	bb_v.add_child(_boss_bar_hp)
+
+	# E2: Live Enemy Hover Mini-Card (non-blocking, clamped inside viewport)
+	_enemy_hover_panel = PanelContainer.new()
+	_enemy_hover_panel.custom_minimum_size = Vector2(230, 0)
+	_enemy_hover_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_enemy_hover_panel.visible = false
+	_enemy_hover_panel.z_index = 45
+	_enemy_hover_panel.add_theme_stylebox_override("panel", UiTheme.panel_recessed(Color(0.86, 0.72, 0.36, 0.92), 10, 7))
+	root.add_child(_enemy_hover_panel)
+
+	var eh_v := VBoxContainer.new()
+	eh_v.add_theme_constant_override("separation", 2)
+	eh_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_enemy_hover_panel.add_child(eh_v)
+
+	_enemy_hover_title = Label.new()
+	UiTheme.style_label(_enemy_hover_title, 14, UiTheme.COL_GOLD, true, 2)
+	eh_v.add_child(_enemy_hover_title)
+
+	_enemy_hover_stats = Label.new()
+	UiTheme.style_label(_enemy_hover_stats, 12, UiTheme.COL_PARCHMENT, false, 2)
+	eh_v.add_child(_enemy_hover_stats)
+
+	_enemy_hover_traits = Label.new()
+	UiTheme.style_label(_enemy_hover_traits, 11, Color(0.82, 0.68, 1.0), true, 2)
+	eh_v.add_child(_enemy_hover_traits)
+
+	# E10a: Low Castle HP (<= 5) Pulsing Crimson Edge Vignette
+	_low_hp_vignette = Panel.new()
+	_low_hp_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_low_hp_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_low_hp_vignette.visible = false
+	var vig_sb := StyleBoxFlat.new()
+	vig_sb.bg_color = Color(0.75, 0.04, 0.04, 0.04)
+	vig_sb.border_color = Color(0.95, 0.10, 0.10, 0.58)
+	vig_sb.set_border_width_all(22)
+	_low_hp_vignette.add_theme_stylebox_override("panel", vig_sb)
+	root.add_child(_low_hp_vignette)
 
 	# =========================================================================
 	# 2A. BOTTOM-LEFT CARVED OAK TACTICAL SPELL & WAVE-CALL TRAY
@@ -655,7 +805,7 @@ func _build_ui() -> void:
 	_inspector_panel.anchor_left = 1.0; _inspector_panel.anchor_right = 1.0
 	_inspector_panel.anchor_top = 1.0; _inspector_panel.anchor_bottom = 1.0
 	_inspector_panel.offset_left = -560; _inspector_panel.offset_right = -14
-	_inspector_panel.offset_top = -310; _inspector_panel.offset_bottom = -126
+	_inspector_panel.offset_top = -336; _inspector_panel.offset_bottom = -126
 	_inspector_panel.visible = false
 	_inspector_panel.add_theme_stylebox_override("panel", UiTheme.panel_wood(true, Color.WHITE, 16, 12))
 	root.add_child(_inspector_panel)
@@ -703,6 +853,14 @@ func _build_ui() -> void:
 	UiTheme.style_label(_insp_dps, 12, UiTheme.COL_EMERALD, false, 2)
 	insp_meta.add_child(_insp_dps)
 
+	# E13: Before -> After Upgrade Stat Preview Line
+	_insp_upgrade_preview = Label.new()
+	_insp_upgrade_preview.clip_text = true
+	_insp_upgrade_preview.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_insp_upgrade_preview.visible = false
+	UiTheme.style_label(_insp_upgrade_preview, 12, Color(0.56, 0.98, 0.68), true, 2)
+	insp_v.add_child(_insp_upgrade_preview)
+
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 6)
 	insp_v.add_child(btn_row)
@@ -732,9 +890,9 @@ func _build_ui() -> void:
 
 	_btn_sell = Button.new()
 	_btn_sell.focus_mode = Control.FOCUS_NONE
-	_btn_sell.custom_minimum_size = Vector2(88, 44)
-	UiTheme.style_button(_btn_sell, "crimson", 13)
-	_btn_sell.pressed.connect(func(): tower_sell_pressed.emit())
+	_btn_sell.custom_minimum_size = Vector2(106, 44)
+	UiTheme.style_button(_btn_sell, "crimson", 12)
+	_btn_sell.pressed.connect(trigger_sell_shortcut)
 	btn_row.add_child(_btn_sell)
 
 	# =========================================================================
@@ -1053,8 +1211,10 @@ func _build_campaign_overlay(root: Control) -> void:
 		var rbtn := Button.new()
 		rbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rbtn.custom_minimum_size = Vector2(0, 68)
-		var tag := Loc.t("5 Seviye Açık", "5 Levels Open") if bool(reg["unlocked"]) else "Coming Soon"
-		rbtn.text = "%s %d: %s\n%s" % [Loc.t("Bölge", "Region"), int(reg["index"]), Loc.tr_str(reg["name"]), tag]
+		var is_endless_reg: bool = bool(reg.get("endless_region", false))
+		var tag := Loc.t("∞ 3 Sonsuz Arena", "∞ 3 Endless Arenas") if is_endless_reg else (Loc.t("5 Seviye Açık", "5 Levels Open") if bool(reg["unlocked"]) else "Coming Soon")
+		var prefix_lbl := Loc.t("MOD", "MODE") if is_endless_reg else ("%s %d" % [Loc.t("Bölge", "Region"), int(reg["index"])])
+		rbtn.text = "%s: %s\n%s" % [prefix_lbl, Loc.tr_str(reg["name"]), tag]
 		rbtn.pressed.connect(func(): _select_region_tab(r_idx))
 		tabs_h.add_child(rbtn)
 		_region_tabs.append(rbtn)
@@ -1120,7 +1280,11 @@ func _select_region_tab(r_idx: int) -> void:
 
 	var active_reg: Dictionary = GameData.REGIONS[r_idx]
 	var rcol: Color = active_reg["color"]
-	if bool(active_reg["unlocked"]):
+	var is_endless_reg: bool = bool(active_reg.get("endless_region", false))
+	if is_endless_reg:
+		_region_header_lbl.text = "∞  %s  —  %s" % [Loc.tr_str(active_reg["name"]), Loc.tr_str(active_reg["subtitle"])]
+		UiTheme.style_label(_region_header_lbl, 20, UiTheme.COL_GOLD, true, 3)
+	elif bool(active_reg["unlocked"]):
 		_region_header_lbl.text = "%s %d: %s  —  %s" % [Loc.t("BÖLGE", "REGION"), int(active_reg["index"]), Loc.tr_str(active_reg["name"]), Loc.tr_str(active_reg["subtitle"])]
 		UiTheme.style_label(_region_header_lbl, 20, UiTheme.COL_GOLD, true, 3)
 	else:
@@ -1159,16 +1323,35 @@ func _select_region_tab(r_idx: int) -> void:
 		lv.add_child(l_title)
 
 		if is_open:
-			var stars: int = int(_save.level_stars.get(lcfg["id"], 0)) if _save != null else 0
-			var star_lbl := Label.new()
-			star_lbl.text = ("★".repeat(stars) + "☆".repeat(3 - stars))
-			star_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			UiTheme.style_label(star_lbl, 22, UiTheme.COL_GOLD, true, 2)
-			lv.add_child(star_lbl)
+			var is_endless_lvl: bool = bool(lcfg.get("endless", false))
+			if is_endless_lvl:
+				var rec_w: int = _save.get_endless_record(int(lcfg.get("endless_slot", 0))) if _save != null else 0
+				var rec_lbl := Label.new()
+				rec_lbl.text = ("%s: %s %d" % [Loc.t("REKOR", "BEST"), Loc.t("Dalga", "Wave"), rec_w]) if rec_w > 0 else Loc.t("Henüz Rekor Yok", "No Record Yet")
+				rec_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				UiTheme.style_label(rec_lbl, 17, UiTheme.COL_GOLD if rec_w > 0 else UiTheme.COL_PARCHMENT_DIM, true, 2)
+				lv.add_child(rec_lbl)
+			else:
+				var stars: int = int(_save.level_stars.get(lcfg["id"], 0)) if _save != null else 0
+				var star_lbl := Label.new()
+				star_lbl.text = ("★".repeat(stars) + "☆".repeat(3 - stars))
+				star_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				UiTheme.style_label(star_lbl, 22, UiTheme.COL_GOLD, true, 2)
+				lv.add_child(star_lbl)
+
+				# E12: Gleaming Hard / Nightmare Completion Skull Badge!
+				var best_d: String = str(_save.level_best_diff.get(lcfg["id"], "")) if _save != null else ""
+				if best_d == "nightmare" or best_d == "hard":
+					var d_badge := Label.new()
+					d_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+					d_badge.text = Loc.t("☠ KÂBUS FATİHİ", "☠ NIGHTMARE CLEAR") if best_d == "nightmare" else Loc.t("☠ ZOR TAMAMLANDI", "☠ HARD CLEAR")
+					UiTheme.style_label(d_badge, 12, Color(1.0, 0.84, 0.24) if best_d == "nightmare" else Color(0.82, 0.88, 0.96), true, 2)
+					lv.add_child(d_badge)
 
 			var info := Label.new()
-			info.text = "%d %s  •  %dg %s\n%s: x%.2f\n\n%s" % [
-				int(lcfg["waves_count"]), Loc.t("Dalga", "Waves"),
+			var w_str := "∞ %s" % Loc.t("Dalga", "Waves") if is_endless_lvl else ("%d %s" % [int(lcfg["waves_count"]), Loc.t("Dalga", "Waves")])
+			info.text = "%s  •  %dg %s\n%s: x%.2f\n\n%s" % [
+				w_str,
 				int(lcfg["start_gold"]), Loc.t("Altın", "Gold"),
 				Loc.t("Zorluk", "Scale"), float(lcfg["hp_mult"]),
 				lcfg["desc"] if not Loc.is_en() else ""
@@ -1180,10 +1363,10 @@ func _select_region_tab(r_idx: int) -> void:
 			lv.add_child(info)
 
 			var play_b := Button.new()
-			play_b.text = Loc.t("OYNA", "PLAY")
-			play_b.custom_minimum_size = Vector2(158, 46)
+			play_b.text = Loc.t("SONSUZ OYNA", "PLAY ENDLESS") if is_endless_lvl else Loc.t("OYNA", "PLAY")
+			play_b.custom_minimum_size = Vector2(168, 46)
 			play_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			UiTheme.style_button(play_b, "crimson", 16)
+			UiTheme.style_button(play_b, "gold" if is_endless_lvl else "crimson", 15)
 			play_b.pressed.connect(func(): level_selected.emit(r_idx, l_idx))
 			lv.add_child(play_b)
 		else:
@@ -1260,10 +1443,40 @@ func _build_recipe_book(root: Control) -> void:
 	UiTheme.style_label(rule_lbl, 13, UiTheme.COL_PARCHMENT_DIM, false, 2)
 	pv.add_child(rule_lbl)
 
+	# E15: Elemental Combos Quick-Reference Strip inside Recipe Book!
+	var combo_box := HBoxContainer.new()
+	combo_box.add_theme_constant_override("separation", 10)
+	pv.add_child(combo_box)
+	var combo_defs := [
+		{"t": Loc.t("❄ + 💥 BUZ KIRILMASI (+%60)", "❄ + 💥 SHATTER (+60%)"), "s": Loc.t("Buz yavaşlatması + Sismik / Mancınık", "Ice Slow + Seismic / Catapult"), "c": Color(0.50, 0.94, 1.0)},
+		{"t": Loc.t("☣ + 🔥 ASİT PATLAMASI (+%55)", "☣ + 🔥 MELTDOWN (+55%)"), "s": Loc.t("Asit zırh kırıcı + Ateş Kulesi", "Acid Vuln + Fire Tower"), "c": Color(0.76, 1.0, 0.30)},
+		{"t": Loc.t("❄ + ⚡ SÜPER İLETKEN (+%45)", "❄ + ⚡ OVERLOAD (+45%)"), "s": Loc.t("Buz yavaşlatması + Şimşek (+0.45s Sersem)", "Ice Slow + Lightning (+0.45s Stun)"), "c": Color(0.72, 0.86, 1.0)},
+	]
+	for cd in combo_defs:
+		var cp := PanelContainer.new()
+		cp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cp.add_theme_stylebox_override("panel", UiTheme.panel_recessed(cd["c"], 10, 6))
+		combo_box.add_child(cp)
+		var cv2 := VBoxContainer.new()
+		cv2.add_theme_constant_override("separation", 1)
+		cp.add_child(cv2)
+		var cl1 := Label.new()
+		cl1.text = cd["t"]
+		cl1.clip_text = true
+		cl1.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		UiTheme.style_label(cl1, 13, cd["c"], true, 2)
+		cv2.add_child(cl1)
+		var cl2 := Label.new()
+		cl2.text = cd["s"]
+		cl2.clip_text = true
+		cl2.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		UiTheme.style_label(cl2, 11, UiTheme.COL_PARCHMENT_DIM, false, 2)
+		cv2.add_child(cl2)
+
 	_recipe_grid = GridContainer.new()
 	_recipe_grid.columns = 2
 	_recipe_grid.add_theme_constant_override("h_separation", 14)
-	_recipe_grid.add_theme_constant_override("v_separation", 10)
+	_recipe_grid.add_theme_constant_override("v_separation", 8)
 	pv.add_child(_recipe_grid)
 	_refresh_recipe_book()
 
@@ -1290,7 +1503,7 @@ func _refresh_recipe_book() -> void:
 
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.custom_minimum_size = Vector2(560, 124)
+		card.custom_minimum_size = Vector2(560, 110)
 		card.add_theme_stylebox_override("panel", UiTheme.panel_stone(true, Color.WHITE if unlocked else Color(0.70, 0.68, 0.70), 12, 8))
 		_recipe_grid.add_child(card)
 
@@ -1522,6 +1735,12 @@ func _build_draft_and_end_overlays(root: Control) -> void:
 	UiTheme.style_label(_end_mvp_kills, 15, UiTheme.COL_EMERALD, true, 2)
 	kill_h.add_child(_end_mvp_kills)
 
+	# E11: Top-3 Tower Damage Breakdown Bars right below MVP plaque!
+	_end_top3_box = VBoxContainer.new()
+	_end_top3_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_end_top3_box.add_theme_constant_override("separation", 4)
+	ev.add_child(_end_top3_box)
+
 	var erow := HBoxContainer.new()
 	erow.alignment = BoxContainer.ALIGNMENT_CENTER
 	erow.add_theme_constant_override("separation", 16)
@@ -1648,9 +1867,9 @@ func _on_wave_changed(wave_idx: int, total: int, title: String, active: bool) ->
 	_last_wave_total = total
 	_last_wave_title = title
 	_last_wave_active = active
-	_lbl_wave.text = "%s %d / %d" % [Loc.t("DALGA", "WAVE"), wave_idx, total]
+	_lbl_wave.text = ("%s %d (∞)" % [Loc.t("DALGA", "WAVE"), wave_idx]) if (_gs != null and _gs.is_endless) else ("%s %d / %d" % [Loc.t("DALGA", "WAVE"), wave_idx, total])
 	_lbl_wave_title.text = Loc.tr_str(title)
-	_btn_wave.disabled = active or wave_idx >= total
+	_btn_wave.disabled = active or (not (_gs != null and _gs.is_endless) and wave_idx >= total)
 	_btn_wave.text = Loc.t("SAVAŞ\nSÜRÜYOR", "BATTLE\nACTIVE") if active else (Loc.t("DALGA %d\nBAŞLAT", "START\nWAVE %d") % (wave_idx + 1))
 	if _bottom_dock != null:
 		_bottom_dock.modulate = Color(0.68, 0.65, 0.62) if active else Color.WHITE
@@ -1689,8 +1908,8 @@ func _on_trap_cd_changed(trap_id: String, rem: float, _tot: float) -> void:
 		b_lbl.add_theme_color_override("font_color", UiTheme.COL_GOLD if _gs.gold >= t_cost else UiTheme.COL_CRIMSON)
 
 func set_speed_label(spd: float) -> void:
-	_btn_speed.text = "%dx" % int(spd)
-	UiTheme.style_button(_btn_speed, "gold" if spd > 1.5 else "stone", 13)
+	_btn_speed.text = "%dx [F]" % int(spd)
+	UiTheme.style_button(_btn_speed, "gold" if spd > 1.5 else "stone", 12)
 
 func set_mute_label(muted: bool) -> void:
 	_btn_mute.text = Loc.t("Sessiz", "Muted") if muted else Loc.t("Ses", "SFX")
@@ -1710,10 +1929,114 @@ func highlight_trap(trap_id: String) -> void:
 		var col: Color = GameData.TRAPS[tid]["color"]
 		UiTheme.style_slot_button(btn, tid == trap_id, col)
 
+func _process(delta: float) -> void:
+	# E3: Expire high-tier sell confirmation after 3.5s
+	if _sell_confirm_timer > 0.0:
+		_sell_confirm_timer = maxf(0.0, _sell_confirm_timer - delta)
+		if _sell_confirm_timer <= 0.0:
+			_sell_confirm_tower = null
+			if _insp_current_tower != null and is_instance_valid(_insp_current_tower) and _inspector_panel.visible:
+				_btn_sell.text = "+%dg" % _insp_current_tower.get_sell_value()
+				UiTheme.style_button(_btn_sell, "crimson", 12)
+
+	# E10a: Smooth Low Castle HP (<= 5) pulsing red edge vignette
+	if _low_hp_vignette != null and _gs != null:
+		var danger := (not _gs.is_in_menu) and (not _gs.is_game_over) and _gs.lives > 0 and _gs.lives <= 5
+		_low_hp_vignette.visible = danger
+		if danger:
+			var reduce_f := (_camera != null and _camera.reduce_flash)
+			if reduce_f:
+				_low_hp_vignette.modulate.a = 0.42
+			else:
+				_low_hp_pulse_t += delta * 4.5
+				_low_hp_vignette.modulate.a = 0.35 + 0.50 * (0.5 + 0.5 * sin(_low_hp_pulse_t))
+
+func update_wave_progress(remaining: int, total: int) -> void:
+	# E14: Live Remaining Enemies Counter + Wave Progress Bar
+	if _wave_prog_bar == null or _wave_rem_lbl == null:
+		return
+	var active := _gs != null and _gs.wave_active and total > 0
+	_wave_prog_bar.visible = active
+	_wave_rem_lbl.visible = active
+	if active:
+		var done := clampi(total - remaining, 0, total)
+		_wave_prog_bar.value = float(done) / float(maxi(1, total))
+		_wave_rem_lbl.text = "%s: %d/%d" % [Loc.t("Kalan", "Left"), maxi(0, remaining), total]
+
+func update_boss_bar(boss: EnemyEntity) -> void:
+	# E8: Top-HUD Boss Health & Enrage Bar
+	if _boss_bar_panel == null:
+		return
+	if boss == null or not is_instance_valid(boss) or boss.is_dead:
+		_boss_bar_panel.visible = false
+		return
+	var ec: Dictionary = GameData.ENEMIES.get(boss.enemy_id, {})
+	_boss_bar_panel.visible = true
+	_boss_bar_icon.texture = _get_icon(str(ec.get("sprite", "res://assets/sprites/ui/icon_early_skull.png")))
+	_boss_bar_name.text = "☠ %s" % Loc.tr_str(str(ec.get("name", "BOSS")))
+	_boss_bar_badge.text = Loc.t("🔥 ÖFKELİ!", "🔥 ENRAGED!") if boss.is_enraged else Loc.t("BOSS", "BOSS")
+	var pct := clampf(boss.hp / maxf(1.0, boss.max_hp) * 100.0, 0.0, 100.0)
+	_boss_bar_hp.value = pct
+	_boss_bar_hp_lbl.text = "%d / %d" % [maxi(0, int(ceil(boss.hp))), int(ceil(boss.max_hp))]
+
+func update_enemy_hover(enemy: EnemyEntity, screen_pos: Vector2) -> void:
+	# E2: Live Enemy Hover Mini-Card (Name, HP, Armor, Traits)
+	if _enemy_hover_panel == null:
+		return
+	if enemy == null or not is_instance_valid(enemy) or enemy.is_dead:
+		_enemy_hover_panel.visible = false
+		return
+	var ec: Dictionary = GameData.ENEMIES.get(enemy.enemy_id, {})
+	_enemy_hover_title.text = Loc.tr_str(str(ec.get("name", enemy.enemy_id)))
+	var arm_pct := int(round(enemy.armor * 100.0))
+	_enemy_hover_stats.text = "%s: %d / %d  •  %s: %%%d" % [
+		Loc.t("Can", "HP"), maxi(0, int(ceil(enemy.hp))), int(ceil(enemy.max_hp)),
+		Loc.t("Zırh", "Armor"), arm_pct
+	]
+	var badges := GameData.get_enemy_trait_badges(ec)
+	if badges.is_empty():
+		_enemy_hover_traits.visible = false
+	else:
+		var parts: PackedStringArray = []
+		for b in badges:
+			parts.append(str(b["label"]))
+		_enemy_hover_traits.text = "  •  ".join(parts)
+		_enemy_hover_traits.visible = true
+	_enemy_hover_panel.visible = true
+	var vp := get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1920.0, 1080.0)
+	var psz := _enemy_hover_panel.get_combined_minimum_size()
+	var px := clampf(screen_pos.x - psz.x * 0.5, 16.0, vp.x - psz.x - 16.0)
+	var py := clampf(screen_pos.y - psz.y - 12.0, 86.0, vp.y - psz.y - 130.0)
+	_enemy_hover_panel.position = Vector2(px, py)
+
+func trigger_sell_shortcut() -> void:
+	# E3 + E16: High-tier (Sv.3+ / Hybrid) 2-click sell confirmation guard!
+	if _gs == null or _gs.wave_active or _insp_current_tower == null or not is_instance_valid(_insp_current_tower):
+		return
+	var needs_confirm := (_insp_current_tower.level >= 2 or _insp_current_tower.is_hybrid())
+	if needs_confirm and (_sell_confirm_tower != _insp_current_tower or _sell_confirm_timer <= 0.0):
+		_sell_confirm_tower = _insp_current_tower
+		_sell_confirm_timer = 3.5
+		_btn_sell.text = Loc.t("EMİN MİSİN?", "CONFIRM?")
+		UiTheme.style_button(_btn_sell, "gold", 12)
+		if _audio != null:
+			_audio.play("hit", -14.0, 0.02, 1.35)
+		return
+	_sell_confirm_tower = null
+	_sell_confirm_timer = 0.0
+	tower_sell_pressed.emit()
+
 func show_inspector(tower: TowerEntity, has_merge_partner: bool = false, merge_mode_active: bool = false) -> void:
 	if tower == null:
+		_insp_current_tower = null
+		_sell_confirm_tower = null
+		_sell_confirm_timer = 0.0
 		_inspector_panel.visible = false
 		return
+	if _insp_current_tower != tower:
+		_sell_confirm_tower = null
+		_sell_confirm_timer = 0.0
+	_insp_current_tower = tower
 	var cfg: Dictionary = GameData.TOWERS[tower.tower_id]
 	var sprites: Array = cfg["sprites"]
 	_insp_icon.texture = _get_icon(sprites[mini(tower.level, sprites.size() - 1)])
@@ -1746,7 +2069,35 @@ func show_inspector(tower: TowerEntity, has_merge_partner: bool = false, merge_m
 			tower.get_dps(), Loc.t("Öldürme", "Kills"), tower.total_kills
 		]
 		_btn_target.visible = true
-		_btn_target.text = tower.get_target_mode_label()
+		_btn_target.text = "%s [T]" % tower.get_target_mode_label()
+
+	# E13: Before -> After Upgrade Stat Preview!
+	if _insp_upgrade_preview != null:
+		if tower.can_upgrade():
+			var nxt := tower.level + 1
+			if tower.tower_id == "rune_tower" and not tower.is_infused():
+				var sp0 := int(round(float(cfg["aura_speed_bonus"][tower.level]) * _gs.rune_aura_mult * 100.0))
+				var sp1 := int(round(float(cfg["aura_speed_bonus"][nxt]) * _gs.rune_aura_mult * 100.0))
+				var r0 := int(round(tower.get_range()))
+				var r1 := int(round(float(cfg["range"][nxt]) * (_gs.rng_mult + _gs.syn_rng_bonus)))
+				_insp_upgrade_preview.text = "▲ %s: +%d%%→+%d%% %s  •  %s %d→%d" % [Loc.t("Sonraki", "Next"), sp0, sp1, Loc.t("Aura", "Aura"), Loc.t("Menzil", "Rng"), r0, r1]
+			else:
+				var d0 := int(round(tower.get_damage()))
+				var base_d0 := maxf(1.0, float(cfg["damage"][tower.level]))
+				var d1 := int(round(tower.get_damage() * (float(cfg["damage"][nxt]) / base_d0)))
+				var f0 := tower.get_fire_rate()
+				var base_f0 := maxf(0.01, float(cfg["fire_rate"][tower.level]))
+				var f1 := f0 * (float(cfg["fire_rate"][nxt]) / base_f0)
+				var r0 := int(round(tower.get_range()))
+				var base_r0 := maxf(1.0, float(cfg["range"][tower.level]))
+				var r1 := int(round(tower.get_range() * (float(cfg["range"][nxt]) / base_r0)))
+				_insp_upgrade_preview.text = "▲ %s: %s %d→%d  •  %s %.2f→%.2f/s  •  %s %d→%d" % [
+					Loc.t("Sonraki", "Next"), Loc.t("Hasar", "Dmg"), d0, d1,
+					Loc.t("Hız", "Spd"), f0, f1, Loc.t("Menzil", "Rng"), r0, r1
+				]
+			_insp_upgrade_preview.visible = true
+		else:
+			_insp_upgrade_preview.visible = false
 
 	var locked := _gs.wave_active
 	if locked:
@@ -1759,7 +2110,7 @@ func show_inspector(tower: TowerEntity, has_merge_partner: bool = false, merge_m
 	else:
 		if tower.can_upgrade():
 			var ucost := tower.get_upgrade_cost()
-			_btn_upgrade.text = "%s (%dg)" % [Loc.t("Geliştir", "Upgrade"), ucost]
+			_btn_upgrade.text = "%s [U] (%dg)" % [Loc.t("Geliştir", "Upgrade"), ucost]
 			_btn_upgrade.disabled = _gs.gold < ucost
 		elif tower.level == 2:
 			_btn_upgrade.text = Loc.t("Merge → Sv.4", "Merge → Lv.4")
@@ -1772,7 +2123,12 @@ func show_inspector(tower: TowerEntity, has_merge_partner: bool = false, merge_m
 		_btn_merge.text = Loc.t("Hedef Seç...", "Pick Target...") if merge_mode_active else Loc.t("Birleştir", "Merge")
 		_btn_target.disabled = false
 		_btn_sell.disabled = false
-	_btn_sell.text = "+%dg" % tower.get_sell_value()
+	if _sell_confirm_tower == tower and _sell_confirm_timer > 0.0 and not locked:
+		_btn_sell.text = Loc.t("EMİN MİSİN?", "CONFIRM?")
+		UiTheme.style_button(_btn_sell, "gold", 12)
+	else:
+		_btn_sell.text = "+%dg" % tower.get_sell_value()
+		UiTheme.style_button(_btn_sell, "crimson", 12)
 	_inspector_panel.visible = true
 
 func announce_wave(wave_num: int, title: String) -> void:
@@ -2045,7 +2401,7 @@ func show_end_screen(won: bool, mvp_info: Dictionary = {}) -> void:
 			ctw.parallel().tween_method(func(v: float): set_txt.call(int(round(v))), 0.0, float(target_val), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	# 3. Featured MVP Tower Portrait Card with Actual Tower Sprite & Live Count-Up!
-	if mvp_info.is_empty():
+	if not mvp_info.has("name"):
 		_end_mvp_panel.visible = false
 	else:
 		_end_mvp_panel.visible = true
@@ -2076,10 +2432,59 @@ func show_end_screen(won: bool, mvp_info: Dictionary = {}) -> void:
 		# Subtle celebratory portrait bounce!
 		_end_mvp_icon.pivot_offset = Vector2(36, 39)
 		_end_mvp_icon.scale = Vector2(0.55, 0.55)
-		var ptw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		var ptw := _end_mvp_panel.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 		ptw.tween_interval(0.38)
 		ptw.tween_property(_end_mvp_icon, "scale", Vector2(1.12, 1.12), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		ptw.tween_property(_end_mvp_icon, "scale", Vector2.ONE, 0.16)
+
+	# E11: Top-3 Tower Damage Breakdown Bars!
+	if _end_top3_box != null:
+		for ch in _end_top3_box.get_children():
+			ch.queue_free()
+		var top_list: Array = mvp_info.get("top_towers", [])
+		if top_list.size() >= 2:
+			_end_top3_box.visible = true
+			var max_d: float = maxf(1.0, float(top_list[0].get("damage", 1)))
+			var bar_cols := [Color(1.0, 0.80, 0.24), Color(0.42, 0.88, 0.98), Color(0.56, 0.94, 0.50)]
+			for ti in mini(3, top_list.size()):
+				var td: Dictionary = top_list[ti]
+				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 8)
+				row.alignment = BoxContainer.ALIGNMENT_CENTER
+				_end_top3_box.add_child(row)
+
+				var r_lbl := Label.new()
+				r_lbl.text = "#%d %s (%s%d)" % [ti + 1, str(td.get("name", "")), Loc.t("Sv.", "Lv."), int(td.get("level", 1))]
+				r_lbl.custom_minimum_size = Vector2(210, 0)
+				r_lbl.clip_text = true
+				r_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				UiTheme.style_label(r_lbl, 12, bar_cols[ti], true, 2)
+				row.add_child(r_lbl)
+
+				var pb := ProgressBar.new()
+				pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				pb.custom_minimum_size = Vector2(0, 12)
+				pb.max_value = 100.0
+				pb.value = clampf(float(td.get("damage", 0)) / max_d * 100.0, 4.0, 100.0)
+				pb.show_percentage = false
+				var bg_s := StyleBoxFlat.new()
+				bg_s.bg_color = Color(0.10, 0.08, 0.07, 0.90)
+				bg_s.set_corner_radius_all(4)
+				var fl_s := StyleBoxFlat.new()
+				fl_s.bg_color = bar_cols[ti]
+				fl_s.set_corner_radius_all(4)
+				pb.add_theme_stylebox_override("background", bg_s)
+				pb.add_theme_stylebox_override("fill", fl_s)
+				row.add_child(pb)
+
+				var val_l := Label.new()
+				val_l.text = "%d %s • %d" % [int(td.get("damage", 0)), Loc.t("Hsr", "Dmg"), int(td.get("kills", 0))]
+				val_l.custom_minimum_size = Vector2(138, 0)
+				val_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				UiTheme.style_label(val_l, 12, UiTheme.COL_PARCHMENT, false, 2)
+				row.add_child(val_l)
+		else:
+			_end_top3_box.visible = false
 
 func _show_tooltip(title: String, body: String, col: Color) -> void:
 	_tooltip_title.text = title

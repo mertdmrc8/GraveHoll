@@ -24,6 +24,48 @@ var _camera: CameraFeel
 var _source_tower: TowerEntity = null
 
 static var _tex_cache: Dictionary = {}
+static var _pool: Array[ProjectileEntity] = []
+var _pooled_active: bool = false
+
+static func acquire(parent: Node) -> ProjectileEntity:
+	var p: ProjectileEntity = null
+	while not _pool.is_empty():
+		var cand: ProjectileEntity = _pool.pop_back()
+		if is_instance_valid(cand) and not cand.is_queued_for_deletion():
+			p = cand
+			break
+	if p == null:
+		p = ProjectileEntity.new()
+	if p.get_parent() != parent:
+		if p.get_parent() != null:
+			p.get_parent().remove_child(p)
+		parent.add_child(p)
+	p._pooled_active = true
+	p.visible = true
+	p.set_process(true)
+	return p
+
+func release() -> void:
+	if not _pooled_active:
+		return
+	_pooled_active = false
+	_target = null
+	_source_tower = null
+	_trail.clear()
+	visible = false
+	set_process(false)
+	if _pool.size() < 96:
+		_pool.append(self)
+	else:
+		queue_free()
+
+static func clear_pool(clear_textures: bool = false) -> void:
+	for p in _pool:
+		if is_instance_valid(p) and not p.is_queued_for_deletion():
+			p.queue_free()
+	_pool.clear()
+	if clear_textures:
+		_tex_cache.clear()
 
 func setup(p_tower_id: String, p_lvl: int, from_pos: Vector2, target: EnemyEntity, p_dmg: float, p_crit: float, gs: GameState, audio: AudioManager, vfx_p: Node, cam: CameraFeel, src_tower: TowerEntity = null, p_infused_id: String = "") -> void:
 	tower_id = p_tower_id
@@ -61,10 +103,15 @@ func setup(p_tower_id: String, p_lvl: int, from_pos: Vector2, target: EnemyEntit
 		_spin_speed = 0.0
 
 	_trail_color = GameData.INFUSIONS[infused_id]["color"] if (not infused_id.is_empty() and GameData.INFUSIONS.has(infused_id)) else cfg["color"]
+	_t = 0.0
 	_trail.clear()
 	_trail.append(from_pos)
 
-	_sprite = Sprite2D.new()
+	if _sprite == null or not is_instance_valid(_sprite):
+		_sprite = Sprite2D.new()
+		add_child(_sprite)
+	_sprite.modulate = Color.WHITE
+	_sprite.rotation = 0.0
 	if cfg.has("proj_sprite"):
 		var sp_path: String = cfg["proj_sprite"]
 		if not _tex_cache.has(sp_path):
@@ -99,7 +146,6 @@ func setup(p_tower_id: String, p_lvl: int, from_pos: Vector2, target: EnemyEntit
 		var init_dir := (_target_pos - from_pos)
 		if init_dir.length_squared() > 1.0:
 			_sprite.rotation = init_dir.angle()
-	add_child(_sprite)
 
 func _process(delta: float) -> void:
 	if _target != null and is_instance_valid(_target) and not _target.is_dead:
@@ -133,7 +179,7 @@ func _process(delta: float) -> void:
 
 	if p >= 1.0:
 		_impact()
-		queue_free()
+		release()
 
 func _draw() -> void:
 	# Smooth tapered glowing elemental motion ribbon behind EVERY flying weapon!

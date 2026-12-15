@@ -75,7 +75,7 @@ func _initialize() -> void:
 	var seen_layouts: Dictionary = {}
 	var total_pads_audited := 0
 	for reg in GameData.REGIONS:
-		if not bool(reg["unlocked"]):
+		if not bool(reg["unlocked"]) or bool(reg.get("endless_region", false)):
 			continue
 		for lcfg in reg["levels"]:
 			if not bool(lcfg["unlocked"]):

@@ -56,6 +56,7 @@ var _pad_dragging: bool = false
 var _has_active_battle: bool = false
 var _boss_killed_this_wave: bool = false
 var _hitstop_active: bool = false
+var _hit_stop_id: int = 0
 var _spawn_queue: Array[Dictionary] = []
 var _wave_elapsed: float = 0.0
 var _auto_wave_timer: float = 0.0
@@ -64,6 +65,7 @@ var _insp_refresh_t: float = 0.0
 static var _tex_cache: Dictionary = {}
 
 func _ready() -> void:
+	_register_input_actions()
 	_save = SaveManager.new()
 	add_child(_save)
 
@@ -75,6 +77,8 @@ func _ready() -> void:
 	add_child(_audio)
 
 	_camera = CameraFeel.new()
+	_camera.shake_strength = float(_save.settings.get("shake_strength", 1.0))
+	_camera.reduce_flash = bool(_save.settings.get("reduce_flash", false))
 	add_child(_camera)
 
 	_updater = UpdateManager.new()
@@ -97,6 +101,36 @@ func _ready() -> void:
 
 	if OS.get_cmdline_user_args().has("--verify-shots"):
 		call_deferred("_run_visual_verification_capture")
+
+func _register_input_actions() -> void:
+	# E6 + Ç1 + E10b + E16: Named InputMap actions using physical_keycode (layout-independent, zero W/WASD conflict!)
+	var bindings: Dictionary = {
+		"cam_left": [KEY_LEFT],
+		"cam_right": [KEY_RIGHT],
+		"cam_up": [KEY_UP],
+		"cam_down": [KEY_DOWN],
+		"start_wave": [KEY_SPACE],
+		"cycle_speed": [KEY_F, KEY_TAB],
+		"trap_spikes": [KEY_Q],
+		"trap_lightning": [KEY_W],
+		"trap_barricade": [KEY_E],
+		"tower_upgrade": [KEY_U],
+		"tower_target": [KEY_T],
+		"tower_sell": [KEY_DELETE, KEY_BACKSPACE],
+		"toggle_recipes": [KEY_M],
+		"toggle_bestiary": [KEY_B],
+		"toggle_help": [KEY_H],
+	}
+	for i in 9:
+		bindings["tower_%d" % (i + 1)] = [KEY_1 + i]
+	for act_name in bindings.keys():
+		if not InputMap.has_action(act_name):
+			InputMap.add_action(act_name)
+		if InputMap.action_get_events(act_name).is_empty():
+			for pk in bindings[act_name]:
+				var ev := InputEventKey.new()
+				ev.physical_keycode = pk
+				InputMap.action_add_event(act_name, ev)
 
 func _get_tex(path: String) -> Texture2D:
 	if not _tex_cache.has(path):
@@ -368,35 +402,58 @@ func _on_restart_game() -> void:
 func _on_game_ended(won: bool) -> void:
 	_has_active_battle = false
 	_portal_banner.hide_preview()
-	var mvp_info: Dictionary = {}
-	var best_t: TowerEntity = null
-	for t in _pad_towers.values():
+	_hud.update_boss_bar(null)
+	_hud.update_enemy_hover(null, Vector2.ZERO)
+	_hud.update_wave_progress(0, 0)
+	_audio.play_jingle(won)
+
+	var new_endless_record := false
+	if _state.is_endless and _state.endless_slot >= 0 and _save != null:
+		new_endless_record = _save.record_endless_wave(_state.endless_slot, _state.current_wave)
+
+	# E11: Sort ALL towers by damage dealt for MVP plaque + Top-3 Breakdown Bars!
+	var ranked: Array[TowerEntity] = []
+	for t_raw in _pad_towers.values():
+		var t: TowerEntity = t_raw as TowerEntity
 		if is_instance_valid(t) and t.total_damage_dealt > 0.0:
-			if best_t == null or t.total_damage_dealt > best_t.total_damage_dealt:
-				best_t = t
-	if best_t != null:
-		var cfg: Dictionary = GameData.TOWERS[best_t.tower_id]
-		var sprites: Array = cfg["sprites"]
-		var col: Color = cfg["color"]
-		if best_t.is_infused() and GameData.INFUSIONS.has(best_t.infused_id):
-			col = GameData.INFUSIONS[best_t.infused_id]["color"]
-		mvp_info = {
-			"name": best_t.get_display_name(),
-			"sprite": sprites[mini(best_t.level, sprites.size() - 1)],
-			"level": best_t.level + 1,
-			"damage": int(round(best_t.total_damage_dealt)),
-			"kills": best_t.total_kills,
-			"is_hybrid": best_t.is_hybrid(),
-			"is_infused": best_t.is_infused(),
-			"color": col,
+			ranked.append(t)
+	ranked.sort_custom(func(a: TowerEntity, b: TowerEntity): return a.total_damage_dealt > b.total_damage_dealt)
+
+	var mvp_info: Dictionary = {"top_towers": [], "new_endless_record": new_endless_record}
+	var top_list: Array[Dictionary] = []
+	for i in mini(3, ranked.size()):
+		var rt: TowerEntity = ranked[i]
+		var rcfg: Dictionary = GameData.TOWERS[rt.tower_id]
+		var rsprites: Array = rcfg["sprites"]
+		var rcol: Color = rcfg["color"]
+		if rt.is_infused() and GameData.INFUSIONS.has(rt.infused_id):
+			rcol = GameData.INFUSIONS[rt.infused_id]["color"]
+		var entry := {
+			"name": rt.get_display_name(),
+			"sprite": rsprites[mini(rt.level, rsprites.size() - 1)],
+			"level": rt.level + 1,
+			"damage": int(round(rt.total_damage_dealt)),
+			"kills": rt.total_kills,
+			"is_hybrid": rt.is_hybrid(),
+			"is_infused": rt.is_infused(),
+			"color": rcol,
 		}
+		top_list.append(entry)
+		if i == 0:
+			for k in entry.keys():
+				mvp_info[k] = entry[k]
+	mvp_info["top_towers"] = top_list
 	_hud.show_end_screen(won, mvp_info)
 
 func _clear_battlefield() -> void:
 	_early_call_timer = 0.0
 	_hitstop_active = false
+	_hit_stop_id += 1
 	_current_wave_has_boss = false
 	Engine.time_scale = _state.game_speed
+	_hud.update_boss_bar(null)
+	_hud.update_enemy_hover(null, Vector2.ZERO)
+	_hud.update_wave_progress(0, 0)
 	if _castle_shake_tween != null and _castle_shake_tween.is_valid():
 		_castle_shake_tween.kill()
 	_castle_shake_tween = null
@@ -414,6 +471,7 @@ func _clear_battlefield() -> void:
 		node.queue_free()
 	for node in get_tree().get_nodes_in_group("traps"):
 		node.queue_free()
+	ProjectileEntity.clear_pool(false)
 	for c in _proj_layer.get_children():
 		c.queue_free()
 	VfxBurst.clear_pools(false)
@@ -421,6 +479,7 @@ func _clear_battlefield() -> void:
 		c.queue_free()
 
 func _exit_tree() -> void:
+	ProjectileEntity.clear_pool(true)
 	VfxBurst.clear_pools(true)
 	_tex_cache.clear()
 
@@ -688,10 +747,11 @@ func _refresh_portal_preview() -> void:
 		_road_chevrons.visible = false
 		return
 	_road_chevrons.visible = true
-	var waves := GameData.get_waves_for(_state.current_wave_set)
-	var wcfg: Dictionary = waves[mini(_state.current_wave, waves.size() - 1)]
+	var wcfg: Dictionary = GameData.get_wave_config(_state.current_wave_set, _state.current_wave, _state.is_endless)
 	var items: Array[Dictionary] = []
 	var has_boss := false
+	var trait_map: Dictionary = {}
+	var trait_badges: Array[Dictionary] = []
 	for grp in wcfg["groups"]:
 		var ec: Dictionary = GameData.ENEMIES[grp["type"]]
 		if bool(ec["boss"]): has_boss = true
@@ -703,8 +763,13 @@ func _refresh_portal_preview() -> void:
 			"boss": bool(ec["boss"]),
 			"flying": bool(ec["flying"]),
 		})
+		for tb in GameData.get_enemy_trait_badges(ec):
+			var lbl: String = str(tb["label"])
+			if not trait_map.has(lbl) and trait_badges.size() < 4:
+				trait_map[lbl] = true
+				trait_badges.append(tb)
 	var bonus_g := _calc_early_call_gold()
-	_portal_banner.show_preview(_active_portal_positions, _state.current_wave + 1, items, has_boss, bonus_g, _early_call_timer / EARLY_CALL_WINDOW)
+	_portal_banner.show_preview(_active_portal_positions, _state.current_wave + 1, items, has_boss, bonus_g, _early_call_timer / EARLY_CALL_WINDOW, trait_badges)
 
 func _calc_early_call_gold() -> int:
 	if _state.current_wave <= 0 or _early_call_timer <= 0.5:
@@ -714,7 +779,7 @@ func _calc_early_call_gold() -> int:
 func _start_next_wave() -> void:
 	if _state.is_in_menu or _state.is_game_over or _state.wave_active:
 		return
-	if _state.current_wave >= _state.level_waves_total:
+	if not _state.is_endless and _state.current_wave >= _state.level_waves_total:
 		return
 	var early_bonus := _calc_early_call_gold()
 	if early_bonus > 0:
@@ -741,8 +806,7 @@ func _start_next_wave() -> void:
 	_refresh_selected_inspector()
 	_state.leaked_this_wave = false
 	_boss_killed_this_wave = false
-	var waves := GameData.get_waves_for(_state.current_wave_set)
-	var wcfg: Dictionary = waves[mini(_state.current_wave - 1, waves.size() - 1)]
+	var wcfg: Dictionary = GameData.get_wave_config(_state.current_wave_set, _state.current_wave - 1, _state.is_endless)
 	_state.wave_changed.emit(_state.current_wave, _state.level_waves_total, _state.current_level_name + " • " + wcfg["title"], true)
 	_hud.announce_wave(_state.current_wave, wcfg["title"])
 	_audio.play("wave_horn", -5.0, 0.04)
@@ -765,6 +829,9 @@ func _start_next_wave() -> void:
 			})
 			lane_cursor += 1
 	_spawn_queue.sort_custom(func(a, b): return float(a["time"]) < float(b["time"]))
+	_state.wave_enemies_total = _spawn_queue.size()
+	_state.wave_enemies_remaining = _spawn_queue.size()
+	_hud.update_wave_progress(_state.wave_enemies_remaining, _state.wave_enemies_total)
 	_current_wave_has_boss = has_boss
 	_audio.play_music("boss" if has_boss else "battle")
 
@@ -792,6 +859,7 @@ func _spawn_enemy(enemy_id: String, lane_idx: int = 0, custom_pos: Vector2 = Vec
 
 func _on_enemy_split(pos: Vector2, wp_idx: int, waypoints: Array[Vector2], child_type: String, count: int) -> void:
 	_audio.play("acid_splash", -7.0, 0.10)
+	_state.wave_enemies_total += count
 	for _i in count:
 		_spawn_enemy(child_type, 0, pos, wp_idx, waypoints, true)
 
@@ -813,6 +881,7 @@ func _on_tower_hex(pos: Vector2, radius: float, duration: float) -> void:
 
 func _on_boss_summon(pos: Vector2, wp_idx: int, waypoints: Array[Vector2], enemy_type: String, count: int) -> void:
 	_audio.play("rune_pulse", -4.0, 0.12)
+	_state.wave_enemies_total += count
 	for _i in count:
 		_spawn_enemy(enemy_type, 0, pos, wp_idx, waypoints)
 
@@ -825,12 +894,17 @@ func _on_boss_silence(pos: Vector2, radius: float, duration: float) -> void:
 			t.apply_silence(duration)
 
 func _trigger_hitstop(duration_sec: float = 0.055) -> void:
-	if _hitstop_active or not is_inside_tree():
+	# E5: Overlapping-safe hit-stop ID pattern (game-feel skill!)
+	if not is_inside_tree():
 		return
+	_hit_stop_id += 1
+	var my_id := _hit_stop_id
 	_hitstop_active = true
 	Engine.time_scale = 0.08
 	var tm := get_tree().create_timer(duration_sec, true, false, true)
 	tm.timeout.connect(func():
+		if my_id != _hit_stop_id:
+			return
 		_hitstop_active = false
 		if not _state.is_in_menu:
 			Engine.time_scale = _state.game_speed
@@ -917,10 +991,38 @@ func _process(delta: float) -> void:
 			var item: Dictionary = _spawn_queue.pop_front()
 			_spawn_enemy(item["type"], int(item["lane"]))
 
-		if _spawn_queue.is_empty() and get_tree().get_nodes_in_group("enemies").is_empty():
+		var active_enemies := get_tree().get_nodes_in_group("enemies")
+		# E14: Live Remaining Enemies Counter + Wave Progress Bar
+		_state.wave_enemies_remaining = _spawn_queue.size() + active_enemies.size()
+		_hud.update_wave_progress(_state.wave_enemies_remaining, _state.wave_enemies_total)
+
+		# E8 (Top-HUD Boss Health Bar) & E2 (Enemy Hover Tooltip)
+		var active_boss: EnemyEntity = null
+		var hovered_enemy: EnemyEntity = null
+		var best_hover_d: float = 52.0
+		var allow_hover := not _hud.is_any_modal_open() and not _dock_dragging and not _pad_dragging
+		for e_node in active_enemies:
+			var en: EnemyEntity = e_node as EnemyEntity
+			if is_instance_valid(en) and not en.is_dead:
+				if en.is_boss and (active_boss == null or en.max_hp > active_boss.max_hp):
+					active_boss = en
+				if allow_hover:
+					var hd: float = (en.position + Vector2(0.0, -28.0)).distance_to(_mouse_world)
+					if hd < best_hover_d:
+						best_hover_d = hd
+						hovered_enemy = en
+		_hud.update_boss_bar(active_boss)
+		if hovered_enemy != null:
+			_hud.update_enemy_hover(hovered_enemy, _world_to_screen(hovered_enemy.position + Vector2(0.0, -76.0)))
+		else:
+			_hud.update_enemy_hover(null, Vector2.ZERO)
+
+		if _spawn_queue.is_empty() and active_enemies.is_empty():
 			_on_wave_cleared()
 	else:
-		if _state.current_wave > 0 and _state.current_wave < _state.level_waves_total and not _hud.is_any_modal_open():
+		_hud.update_boss_bar(null)
+		_hud.update_enemy_hover(null, Vector2.ZERO)
+		if _state.current_wave > 0 and (_state.is_endless or _state.current_wave < _state.level_waves_total) and not _hud.is_any_modal_open():
 			if _early_call_timer > 0.0:
 				_early_call_timer = maxf(0.0, _early_call_timer - delta)
 				var eb := _calc_early_call_gold()
@@ -937,7 +1039,11 @@ func _process(delta: float) -> void:
 func _on_wave_cleared() -> void:
 	_state.wave_active = false
 	_current_wave_has_boss = false
+	_hud.update_boss_bar(null)
+	_hud.update_wave_progress(0, 0)
 	_refresh_selected_inspector()
+	if _state.is_endless and _state.endless_slot >= 0 and _save != null:
+		_save.record_endless_wave(_state.endless_slot, _state.current_wave)
 	var base_bonus := 18 + _state.current_wave * 3
 	var is_perfect := not _state.leaked_this_wave
 	var perfect_bonus := (12 + _state.current_wave * 2) if is_perfect else 0
@@ -960,13 +1066,13 @@ func _on_wave_cleared() -> void:
 	if interest_bonus > 0:
 		VfxBurst.spawn_popup(_vfx_layer, Vector2(castle_pop_x + 70.0, _active_castle_pos.y - 80.0), "+%dg %s" % [interest_bonus, Loc.t("Faiz", "Interest")], Color(0.95, 0.84, 0.42), 17, false)
 
-	if _state.current_wave >= _state.level_waves_total:
+	if not _state.is_endless and _state.current_wave >= _state.level_waves_total:
 		_state.is_game_over = true
 		_state.game_ended.emit(true)
 		return
 
-	var waves := GameData.get_waves_for(_state.current_wave_set)
-	var next_title: String = waves[mini(_state.current_wave, waves.size() - 1)]["title"]
+	var next_wcfg: Dictionary = GameData.get_wave_config(_state.current_wave_set, _state.current_wave, _state.is_endless)
+	var next_title: String = str(next_wcfg["title"])
 	_state.wave_changed.emit(_state.current_wave, _state.level_waves_total, Loc.t("Sıradaki: ", "Next: ") + next_title, false)
 	_early_call_timer = EARLY_CALL_WINDOW
 	_refresh_portal_preview()
@@ -1091,32 +1197,48 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_M:
+		if event.is_action("toggle_recipes"):
 			_hud.toggle_recipe_book()
 			return
-		if event.keycode == KEY_B:
+		if event.is_action("toggle_bestiary"):
 			if _hud.modals.is_any_open(): _hud.modals.close_all()
 			else: _hud.modals.open_bestiary()
 			return
-		if event.keycode == KEY_H:
+		if event.is_action("toggle_help"):
 			_hud.modals.open_help(true)
 			return
 		if _hud.is_any_modal_open():
 			return
-		match event.keycode:
-			KEY_1: _on_select_build_tower(GameData.TOWER_ORDER[0])
-			KEY_2: _on_select_build_tower(GameData.TOWER_ORDER[1])
-			KEY_3: _on_select_build_tower(GameData.TOWER_ORDER[2])
-			KEY_4: _on_select_build_tower(GameData.TOWER_ORDER[3])
-			KEY_5: _on_select_build_tower(GameData.TOWER_ORDER[4])
-			KEY_6: _on_select_build_tower(GameData.TOWER_ORDER[5])
-			KEY_7: _on_select_build_tower(GameData.TOWER_ORDER[6])
-			KEY_8: _on_select_build_tower(GameData.TOWER_ORDER[7])
-			KEY_9: _on_select_build_tower(GameData.TOWER_ORDER[8])
-			KEY_Q: _on_select_trap("spikes")
-			KEY_W: _on_select_trap("lightning")
-			KEY_E: _on_select_trap("barricade")
-			KEY_SPACE: _start_next_wave()
+		# E10b: Speed toggle hotkey (F / Tab)
+		if event.is_action("cycle_speed"):
+			_on_cycle_speed()
+			return
+		# E16: Selected tower quick shortcuts (U Upgrade, T Target, Del/Backspace Sell)
+		if event.is_action("tower_upgrade"):
+			_on_upgrade_selected_tower()
+			return
+		if event.is_action("tower_target"):
+			_on_cycle_selected_target()
+			return
+		if event.is_action("tower_sell"):
+			_hud.trigger_sell_shortcut()
+			return
+		if event.is_action("trap_spikes"):
+			_on_select_trap("spikes")
+			return
+		if event.is_action("trap_lightning"):
+			_on_select_trap("lightning")
+			return
+		if event.is_action("trap_barricade"):
+			_on_select_trap("barricade")
+			return
+		if event.is_action("start_wave"):
+			_start_next_wave()
+			return
+		for ti in 9:
+			if event.is_action("tower_%d" % (ti + 1)):
+				_on_select_build_tower(GameData.TOWER_ORDER[ti])
+				return
 
 	if _hud.is_any_modal_open():
 		return
@@ -1481,6 +1603,7 @@ class _PortalWavePreview extends Node2D:
 	var positions: Array[Vector2] = []
 	var wave_num: int = 1
 	var items: Array[Dictionary] = []
+	var trait_badges: Array[Dictionary] = []
 	var is_boss_wave: bool = false
 	var early_gold: int = 0
 	var early_frac: float = 0.0
@@ -1488,10 +1611,11 @@ class _PortalWavePreview extends Node2D:
 	var _skull_tex: Texture2D = null
 	var _icon_cache: Dictionary = {}
 
-	func show_preview(p_list: Array[Vector2], w_num: int, enemy_items: Array[Dictionary], boss_flag: bool, bonus_g: int = 0, frac: float = 0.0) -> void:
+	func show_preview(p_list: Array[Vector2], w_num: int, enemy_items: Array[Dictionary], boss_flag: bool, bonus_g: int = 0, frac: float = 0.0, badges: Array[Dictionary] = []) -> void:
 		positions = p_list
 		wave_num = w_num
 		items = enemy_items
+		trait_badges = badges
 		is_boss_wave = boss_flag
 		early_gold = bonus_g
 		early_frac = clampf(frac, 0.0, 1.0)
@@ -1551,15 +1675,22 @@ class _PortalWavePreview extends Node2D:
 				draw_rect(Rect2(center.x - ssz.x * 0.5 - 7, center.y + 34, ssz.x + 14, 22), ring_col, false, 1.8)
 				draw_string(font, Vector2(center.x - ssz.x * 0.5, center.y + 50), sub_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.92, 0.44))
 
-				# Illustrated Enemy Preview Card right next to the skull medallion!
+				# Illustrated Enemy Preview Card + E1 Trait Badges strip right next to the skull medallion!
 				var show_cnt := mini(items.size(), 4)
-				var card_w := maxf(165.0, float(show_cnt) * 66.0 + 22.0)
-				var card_r := Rect2(center.x + 48.0, center.y - 42.0, card_w, 84.0)
+				var has_badges := not trait_badges.is_empty()
+				var card_w := maxf(210.0, float(show_cnt) * 68.0 + 24.0)
+				if has_badges:
+					var bw_sum := 18.0
+					for tb in trait_badges:
+						bw_sum += font.get_string_size(str(tb["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 18.0
+					card_w = maxf(card_w, bw_sum)
+				var card_h := 112.0 if has_badges else 84.0
+				var card_r := Rect2(center.x + 48.0, center.y - 42.0, card_w, card_h)
 				draw_rect(card_r, Color(0.09, 0.08, 0.08, 0.94))
 				draw_rect(card_r, Color(0.76, 0.62, 0.30), false, 2.5)
 				for k in show_cnt:
 					var it: Dictionary = items[k]
-					var sx := card_r.position.x + 12.0 + float(k) * 66.0
+					var sx := card_r.position.x + 12.0 + float(k) * 68.0
 					var sy := card_r.position.y + 6.0
 					var tex: Texture2D = _icon_cache.get(it["sprite"], null)
 					if tex != null:
@@ -1567,6 +1698,19 @@ class _PortalWavePreview extends Node2D:
 					var cnt_txt := "x%d" % int(it["count"])
 					var c_col := Color(1.0, 0.38, 0.30) if bool(it["boss"]) else (Color(0.50, 0.92, 1.0) if bool(it["flying"]) else Color(1.0, 0.94, 0.78))
 					draw_string(font, Vector2(sx + 14.0, sy + 72.0), cnt_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, c_col)
+				if has_badges:
+					var bx := card_r.position.x + 10.0
+					var by := card_r.position.y + 84.0
+					for tb in trait_badges:
+						var tlbl: String = str(tb["label"])
+						var tcol: Color = tb["col"]
+						var tw_sz := font.get_string_size(tlbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 12.0
+						if bx + tw_sz > card_r.end.x - 6.0:
+							break
+						draw_rect(Rect2(bx, by, tw_sz, 20.0), Color(tcol.r * 0.22, tcol.g * 0.22, tcol.b * 0.24, 0.94))
+						draw_rect(Rect2(bx, by, tw_sz, 20.0), tcol, false, 1.4)
+						draw_string(font, Vector2(bx + 6.0, by + 14.0), tlbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, tcol.lightened(0.25))
+						bx += tw_sz + 6.0
 
 class _PlacementPreview extends Node2D:
 	var pads: Array[Vector2] = []

@@ -6,7 +6,7 @@ signal hybrid_discovered(hid: String)
 signal save_updated()
 
 const SAVE_PATH_USER := "user://graveholl_save.json"
-const SAVE_PATH_LOCAL := "res://graveholl_save.json"
+const LEGACY_PATH_LOCAL := "res://graveholl_save.json"
 
 const SKILLS: Array[Dictionary] = [
 	{"id": "tower_dmg_1",  "branch": "Kule Gücü",  "name": "Çelik Mühimmat",     "cost": 2, "desc": "Tüm kulelerin hasarı kalıcı +%10 artar.", "stat": "dmg", "val": 0.10},
@@ -36,6 +36,8 @@ const ACHIEVEMENTS: Array[Dictionary] = [
 ]
 
 var level_stars: Dictionary = {}
+var level_best_diff: Dictionary = {} # level_id -> "normal" | "hard" | "nightmare" (E12 badges!)
+var endless_records: Dictionary = {} # region_idx_str -> best_wave (E7 Endless Siege!)
 var unlocked_skills: Dictionary = {}
 var unlocked_achievements: Dictionary = {}
 var discovered_hybrids: Dictionary = {} # hybrid_id -> true (discovered as you merge!)
@@ -46,6 +48,8 @@ var settings: Dictionary = {
 	"fullscreen": false,
 	"show_damage_nums": true,
 	"screen_shake": true,
+	"shake_strength": 1.0, # 0.0 .. 1.0 (E5)
+	"reduce_flash": false, # E5 accessibility
 	"language": "tr",
 	"pan_speed": 1.0,
 }
@@ -53,21 +57,17 @@ var settings: Dictionary = {
 func _ready() -> void:
 	load_data()
 
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 
 func _pick_save_path(for_write: bool) -> String:
+	# Ç5: Strictly persist inside user:// (never clobbered by exe updates!).
+	# On read, if no user:// save exists yet, gracefully migrate legacy res:// save once.
 	if for_write:
-		var test_p := SAVE_PATH_USER + ".tmp"
-		var f := FileAccess.open(test_p, FileAccess.WRITE)
-		if f != null:
-			f.close()
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(test_p))
-			return SAVE_PATH_USER
-		return SAVE_PATH_LOCAL
+		return SAVE_PATH_USER
 	if FileAccess.file_exists(SAVE_PATH_USER) or FileAccess.file_exists(SAVE_PATH_USER + ".bak"):
 		return SAVE_PATH_USER
-	if FileAccess.file_exists(SAVE_PATH_LOCAL) or FileAccess.file_exists(SAVE_PATH_LOCAL + ".bak"):
-		return SAVE_PATH_LOCAL
+	if FileAccess.file_exists(LEGACY_PATH_LOCAL) or FileAccess.file_exists(LEGACY_PATH_LOCAL + ".bak"):
+		return LEGACY_PATH_LOCAL
 	return ""
 
 func _migrate_save(d: Dictionary) -> Dictionary:
@@ -76,29 +76,41 @@ func _migrate_save(d: Dictionary) -> Dictionary:
 		if not d.has("discovered_hybrids") or typeof(d["discovered_hybrids"]) != TYPE_DICTIONARY:
 			d["discovered_hybrids"] = {}
 		d["version"] = 2
+		v = 2
+	if v < 3:
+		if not d.has("level_best_diff") or typeof(d["level_best_diff"]) != TYPE_DICTIONARY:
+			d["level_best_diff"] = {}
+		if not d.has("endless_records") or typeof(d["endless_records"]) != TYPE_DICTIONARY:
+			d["endless_records"] = {}
+		d["version"] = 3
 	return d
 
-func load_data() -> void:
-	var base := _pick_save_path(false)
+func load_data(override_path: String = "") -> bool:
+	var base := override_path if not override_path.is_empty() else _pick_save_path(false)
 	if base.is_empty():
-		return
+		return false
 	var d: Dictionary = {}
 	for candidate in [base, base + ".bak"]:
 		if FileAccess.file_exists(candidate):
 			var f := FileAccess.open(candidate, FileAccess.READ)
 			if f == null:
 				continue
-			var parsed: Variant = JSON.parse_string(f.get_as_text())
-			f.close()
-			if typeof(parsed) == TYPE_DICTIONARY:
-				var cand_dict: Dictionary = parsed
+			var jp := JSON.new()
+			if jp.parse(f.get_as_text()) == OK and typeof(jp.data) == TYPE_DICTIONARY:
+				var cand_dict: Dictionary = jp.data
 				if int(cand_dict.get("version", 1)) <= SAVE_VERSION:
 					d = _migrate_save(cand_dict)
+					f.close()
 					break
+			f.close()
 	if d.is_empty():
-		return
+		return false
 	if d.has("level_stars") and typeof(d["level_stars"]) == TYPE_DICTIONARY:
 		level_stars = d["level_stars"]
+	if d.has("level_best_diff") and typeof(d["level_best_diff"]) == TYPE_DICTIONARY:
+		level_best_diff = d["level_best_diff"]
+	if d.has("endless_records") and typeof(d["endless_records"]) == TYPE_DICTIONARY:
+		endless_records = d["endless_records"]
 	if d.has("unlocked_skills") and typeof(d["unlocked_skills"]) == TYPE_DICTIONARY:
 		unlocked_skills = d["unlocked_skills"]
 	if d.has("unlocked_achievements") and typeof(d["unlocked_achievements"]) == TYPE_DICTIONARY:
@@ -109,17 +121,25 @@ func load_data() -> void:
 	if d.has("settings") and typeof(d["settings"]) == TYPE_DICTIONARY:
 		for k in d["settings"].keys():
 			settings[k] = d["settings"][k]
+	if not settings.has("shake_strength"):
+		settings["shake_strength"] = 1.0 if bool(settings.get("screen_shake", true)) else 0.0
 	Loc.set_lang(str(settings.get("language", "tr")))
+	# One-time migration if loaded from legacy res:// path
+	if base == LEGACY_PATH_LOCAL and override_path.is_empty():
+		save_data()
+	return true
 
-func save_data() -> void:
-	var path := _pick_save_path(true)
+func save_data(override_path: String = "") -> Error:
+	var path := override_path if not override_path.is_empty() else _pick_save_path(true)
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
-		return
+		return FileAccess.get_open_error()
 	var payload := {
 		"version": SAVE_VERSION,
 		"level_stars": level_stars,
+		"level_best_diff": level_best_diff,
+		"endless_records": endless_records,
 		"unlocked_skills": unlocked_skills,
 		"unlocked_achievements": unlocked_achievements,
 		"discovered_hybrids": discovered_hybrids,
@@ -129,14 +149,16 @@ func save_data() -> void:
 	var ok := f.store_string(JSON.stringify(payload, "\t"))
 	f.close()
 	if not ok:
-		return
+		return ERR_FILE_CANT_WRITE
 	var abs_path := ProjectSettings.globalize_path(path)
 	var abs_tmp := ProjectSettings.globalize_path(tmp)
 	var abs_bak := abs_path + ".bak"
 	if FileAccess.file_exists(path):
 		DirAccess.rename_absolute(abs_path, abs_bak)
-	DirAccess.rename_absolute(abs_tmp, abs_path)
-	save_updated.emit()
+	var err := DirAccess.rename_absolute(abs_tmp, abs_path)
+	if override_path.is_empty():
+		save_updated.emit()
+	return err
 
 func get_total_earned_stars() -> int:
 	var total := 0
@@ -157,11 +179,27 @@ func get_spent_stars() -> int:
 func get_available_stars() -> int:
 	return maxi(0, get_total_earned_stars() - get_spent_stars())
 
-func record_level_stars(level_id: String, stars: int) -> void:
+func record_level_stars(level_id: String, stars: int, diff_id: String = "normal") -> void:
 	var prev := int(level_stars.get(level_id, 0))
 	if stars > prev:
 		level_stars[level_id] = stars
+	var diff_rank := {"normal": 1, "hard": 2, "nightmare": 3}
+	var prev_diff: String = str(level_best_diff.get(level_id, ""))
+	if int(diff_rank.get(diff_id, 1)) > int(diff_rank.get(prev_diff, 0)):
+		level_best_diff[level_id] = diff_id
 	save_data()
+
+func record_endless_wave(region_idx: int, wave_num: int) -> bool:
+	var k := str(region_idx)
+	var prev := int(endless_records.get(k, 0))
+	if wave_num > prev:
+		endless_records[k] = wave_num
+		save_data()
+		return true
+	return false
+
+func get_endless_record(region_idx: int) -> int:
+	return int(endless_records.get(str(region_idx), 0))
 
 func unlock_skill(skill_id: String) -> bool:
 	if unlocked_skills.get(skill_id, false):

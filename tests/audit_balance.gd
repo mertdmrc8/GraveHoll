@@ -33,7 +33,7 @@ func _initialize() -> void:
 
 	print("\n=== 2. 15-LEVEL WAVE ECONOMY & PRESSURE AUDIT (Normal Difficulty, Base DPS/g=0.52, No Cards) ===")
 	for reg in GameData.REGIONS:
-		if not bool(reg["unlocked"]): continue
+		if not bool(reg["unlocked"]) or bool(reg.get("endless_region", false)): continue
 		for lcfg in reg["levels"]:
 			var layout := GameData.get_layout(lcfg["layout"])
 			var lanes: Array = layout["lanes"]

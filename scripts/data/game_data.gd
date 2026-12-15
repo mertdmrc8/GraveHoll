@@ -323,35 +323,35 @@ const REGIONS: Array[Dictionary] = [
 			{
 				"id": "1-1", "num": 1, "name": "Dolambaçlı Vadi", "unlocked": true,
 				"map": "res://assets/sprites/map_valley_winding.png", "layout": "winding", "weather": "sunny",
-				"waves_count": 10, "start_gold": 145, "hp_mult": 1.68, "spd_mult": 1.22,
+				"waves_count": 10, "start_gold": 120, "hp_mult": 2.35, "spd_mult": 1.38,
 				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region1",
-				"desc": "4 büyük U-virajlı uzun vadi yolu! 10 dalgayı püskürt!"
+				"desc": "4 büyük U-virajlı uzun vadi yolu! Hızlı ve sert 10 dalgayı püskürt!"
 			},
 			{
 				"id": "1-2", "num": 2, "name": "Çatal Vadi Kuşatması", "unlocked": true,
 				"map": "res://assets/sprites/map_valley_fork.png", "layout": "fork", "weather": "rain",
-				"waves_count": 12, "start_gold": 170, "hp_mult": 1.38, "spd_mult": 1.14,
+				"waves_count": 12, "start_gold": 150, "hp_mult": 1.52, "spd_mult": 1.18,
 				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region1",
 				"desc": "Çift Portal Çatal Yol! İki geçit merkez meydanda birleşiyor!"
 			},
 			{
 				"id": "1-3", "num": 3, "name": "Ork Kampı Baskını", "unlocked": true,
 				"map": "res://assets/sprites/map_r1_3_orccamp.png", "layout": "r1_3_orccamp", "weather": "sunny",
-				"waves_count": 15, "start_gold": 185, "hp_mult": 1.30, "spd_mult": 1.14,
+				"waves_count": 15, "start_gold": 165, "hp_mult": 1.40, "spd_mult": 1.16,
 				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region1",
 				"desc": "Batıdaki Ork Savaş Üssünden çift köprülü nehir saldırısı!"
 			},
 			{
 				"id": "1-4", "num": 4, "name": "Üçlü Geçit Kavşağı", "unlocked": true,
 				"map": "res://assets/sprites/map_r1_4_trilane.png", "layout": "r1_4_trilane", "weather": "dusk",
-				"waves_count": 18, "start_gold": 200, "hp_mult": 1.56, "spd_mult": 1.18,
+				"waves_count": 18, "start_gold": 180, "hp_mult": 1.78, "spd_mult": 1.24,
 				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region1",
 				"desc": "3 FARKLI YOL! Üç cephe merkez taş meydanda çarpışıyor!"
 			},
 			{
 				"id": "1-5", "num": 5, "name": "Çift Üs: Son Direniş", "unlocked": true,
 				"map": "res://assets/sprites/map_r1_5_twinbases.png", "layout": "r1_5_twinbases", "weather": "storm",
-				"waves_count": 20, "start_gold": 225, "hp_mult": 1.36, "spd_mult": 1.14,
+				"waves_count": 20, "start_gold": 205, "hp_mult": 1.44, "spd_mult": 1.16,
 				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region1",
 				"desc": "Kuzey Kalesi + Güney Kampı! X-kavşakta 20 dalga finali!"
 			},
@@ -442,25 +442,30 @@ const REGIONS: Array[Dictionary] = [
 		],
 	},
 	{
-		"id": "region_4", "index": 4, "name": "Karanlık Bataklık", "subtitle": "Zehirli Cadı Sazlığı",
-		"unlocked": false, "coming_soon": true, "color": Color(0.54, 0.88, 0.30),
+		"id": "endless_siege", "index": 4, "name": "Sonsuz Kuşatma", "subtitle": "Sonsuz Dalga Arenası • Rekor Kır & Hayatta Kal!",
+		"unlocked": true, "endless_region": true, "color": Color(0.96, 0.72, 0.24),
 		"levels": [
-			{"id": "4-1", "num": 1, "name": "COMING SOON", "unlocked": false},
-			{"id": "4-2", "num": 2, "name": "COMING SOON", "unlocked": false},
-			{"id": "4-3", "num": 3, "name": "COMING SOON", "unlocked": false},
-			{"id": "4-4", "num": 4, "name": "COMING SOON", "unlocked": false},
-			{"id": "4-5", "num": 5, "name": "COMING SOON", "unlocked": false},
-		],
-	},
-	{
-		"id": "region_5", "index": 5, "name": "Kara Hisar", "subtitle": "Karanlık Lordun Kalesi",
-		"unlocked": false, "coming_soon": true, "color": Color(0.84, 0.32, 0.92),
-		"levels": [
-			{"id": "5-1", "num": 1, "name": "COMING SOON", "unlocked": false},
-			{"id": "5-2", "num": 2, "name": "COMING SOON", "unlocked": false},
-			{"id": "5-3", "num": 3, "name": "COMING SOON", "unlocked": false},
-			{"id": "5-4", "num": 4, "name": "COMING SOON", "unlocked": false},
-			{"id": "5-5", "num": 5, "name": "COMING SOON", "unlocked": false},
+			{
+				"id": "E-1", "num": 1, "name": "Yeşilvadi Sonsuz", "unlocked": true, "endless": true, "endless_slot": 0,
+				"map": "res://assets/sprites/map_r1_5_twinbases.png", "layout": "r1_5_twinbases", "weather": "storm",
+				"waves_count": 999, "start_gold": 220, "hp_mult": 1.35, "spd_mult": 1.15,
+				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region1",
+				"desc": "Bitmeyen Ork & Ejderha akınları! Her 5 dalgada dev Boss, yüksek skorunu kır!"
+			},
+			{
+				"id": "E-2", "num": 2, "name": "Küller Vadisi Sonsuz", "unlocked": true, "endless": true, "endless_slot": 1,
+				"map": "res://assets/sprites/map_r2_5_caldera.png", "layout": "r2_5_caldera", "weather": "ash",
+				"waves_count": 999, "start_gold": 270, "hp_mult": 1.28, "spd_mult": 1.14,
+				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region2",
+				"desc": "Bitmeyen İblis & Magma Golem kuşatması! Alevlerin içinde kaç dalga dayanırsın?"
+			},
+			{
+				"id": "E-3", "num": 3, "name": "Buzul Zirvesi Sonsuz", "unlocked": true, "endless": true, "endless_slot": 2,
+				"map": "res://assets/sprites/map_r3_5_frostcitadel.png", "layout": "r3_5_frostcitadel", "weather": "snow",
+				"waves_count": 999, "start_gold": 300, "hp_mult": 1.26, "spd_mult": 1.14,
+				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region3",
+				"desc": "Bitmeyen Buzul Trolü & Buz Kralı baskını! En zorlu sonsuz arena!"
+			},
 		],
 	},
 ]
@@ -924,6 +929,62 @@ static func get_waves_for(wave_set: String) -> Array[Dictionary]:
 	if wave_set == "region2": return WAVES_REGION2
 	if wave_set == "region3": return WAVES_REGION3
 	return WAVES
+
+static func get_wave_config(wave_set: String, wave_idx_0: int, is_endless: bool = false) -> Dictionary:
+	var waves := get_waves_for(wave_set)
+	if not is_endless or wave_idx_0 < waves.size():
+		return waves[mini(maxi(0, wave_idx_0), waves.size() - 1)]
+	# Endless Siege (E7): Escalating procedural waves beyond Wave 20!
+	var cycle_idx := 5 + ((wave_idx_0 - waves.size()) % maxi(1, waves.size() - 5))
+	var base: Dictionary = waves[cycle_idx]
+	var extra_tier := int((wave_idx_0 - waves.size()) / 5) + 1
+	var count_mult := 1.0 + float(extra_tier) * 0.16
+	var new_groups: Array = []
+	for grp in base["groups"]:
+		var g2: Dictionary = grp.duplicate()
+		var ec: Dictionary = ENEMIES[g2["type"]]
+		if bool(ec.get("boss", false)):
+			g2["count"] = maxi(1, int(g2["count"]) + int(extra_tier / 3))
+		else:
+			g2["count"] = maxi(1, int(round(float(g2["count"]) * count_mult)))
+		g2["interval"] = maxf(0.18, float(g2["interval"]) * 0.92)
+		new_groups.append(g2)
+	var is_boss_wave := ((wave_idx_0 + 1) % 5 == 0)
+	if is_boss_wave:
+		var has_boss := false
+		for g2 in new_groups:
+			if bool(ENEMIES[g2["type"]].get("boss", false)):
+				has_boss = true
+		if not has_boss:
+			var btype := "frost_king_boss" if wave_set == "region3" else ("volcano_lord_boss" if wave_set == "region2" else "orc_warlord_boss")
+			new_groups.insert(0, {"type": btype, "count": 1, "interval": 1.0, "delay": 0.0})
+	return {
+		"title": "%s #%d" % [Loc.t("SONSUZ KUŞATMA", "ENDLESS SIEGE"), wave_idx_0 + 1],
+		"beat": "climax" if is_boss_wave else "combat",
+		"intensity": 1.0 if is_boss_wave else 0.88,
+		"groups": new_groups,
+	}
+
+static func get_enemy_trait_badges(ecfg: Dictionary) -> Array[Dictionary]:
+	# E1 & E2: Human-readable tactical trait badges (shape+color+text for accessibility!)
+	var out: Array[Dictionary] = []
+	if bool(ecfg.get("boss", false)):
+		out.append({"label": Loc.t("BOSS", "BOSS"), "col": Color(1.0, 0.32, 0.24)})
+	if float(ecfg.get("magic_resist", 0.0)) > 0.05:
+		out.append({"label": Loc.t("◆ Büyü Dir.", "◆ Magic Res"), "col": Color(0.82, 0.48, 1.0)})
+	if float(ecfg.get("phys_resist", 0.0)) > 0.05:
+		out.append({"label": Loc.t("◎ Fizik Dir.", "◎ Phys Res"), "col": Color(0.56, 0.90, 1.0)})
+	if not str(ecfg.get("split_into", "")).is_empty():
+		out.append({"label": Loc.t("✦ Bölünür", "✦ Splits"), "col": Color(1.0, 0.72, 0.28)})
+	if float(ecfg.get("stealth_time", 0.0)) > 0.05:
+		out.append({"label": Loc.t("◈ Gizli", "◈ Stealth"), "col": Color(0.76, 0.64, 1.0)})
+	if bool(ecfg.get("tower_hexer", false)):
+		out.append({"label": Loc.t("⚡ Lanetçi", "⚡ Hexer"), "col": Color(0.92, 0.42, 0.96)})
+	if bool(ecfg.get("flying", false)):
+		out.append({"label": Loc.t("▲ Uçar", "▲ Flying"), "col": Color(0.48, 0.92, 1.0)})
+	if bool(ecfg.get("berserk_sprint", false)):
+		out.append({"label": Loc.t("» Depar", "» Sprint"), "col": Color(1.0, 0.50, 0.30)})
+	return out
 
 const RARITIES: Dictionary = {
 	"common":    {"label": "YAYGIN",   "color": Color(0.76, 0.80, 0.86), "bg": Color(0.14, 0.16, 0.20)},

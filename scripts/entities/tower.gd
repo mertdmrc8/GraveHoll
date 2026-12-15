@@ -466,9 +466,8 @@ func _fire_at(target: EnemyEntity) -> void:
 		_do_seismic_slam(tower_id == "magma_fissure")
 		return
 
-	var proj := ProjectileEntity.new()
+	var proj := ProjectileEntity.acquire(_proj_parent)
 	proj.setup(tower_id, level, muzzle, target, get_damage(), get_extra_crit(), _game_state, _audio, _vfx_parent, _camera, self, infused_id)
-	_proj_parent.add_child(proj)
 
 func _apply_infusion_on_hit(e: EnemyEntity, inf: Dictionary) -> void:
 	if inf.is_empty() or e.is_dead:

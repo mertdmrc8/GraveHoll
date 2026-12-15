@@ -7,6 +7,8 @@ var decay: float = 2.4
 var max_offset := Vector2(36.0, 28.0)
 var max_roll: float = 0.022
 var shake_enabled: bool = true
+var shake_strength: float = 1.0 # 0.0..1.0 continuous setting (E5)
+var reduce_flash: bool = false
 var _kick_offset := Vector2.ZERO
 var _time: float = 0.0
 
@@ -73,15 +75,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	var unscaled_dt := delta / maxf(0.1, Engine.time_scale)
 
-	# Smooth keyboard panning (WASD / Arrow Keys) when zoomed in
+	# Ç1 + E6: Smooth keyboard panning via Arrow Keys ONLY (frees W for Sky Lightning trap!)
 	if pan_enabled:
-		var pan_dir := Vector2.ZERO
-		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): pan_dir.x -= 1.0
-		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): pan_dir.x += 1.0
-		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): pan_dir.y -= 1.0
-		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): pan_dir.y += 1.0
+		var pan_dir := Input.get_vector("cam_left", "cam_right", "cam_up", "cam_down") if InputMap.has_action("cam_left") else Vector2.ZERO
 		if pan_dir.length_squared() > 0.0:
-			target_pos += pan_dir.normalized() * 760.0 * pan_speed_mult * unscaled_dt / maxf(0.5, zoom.x)
+			target_pos += pan_dir * 760.0 * pan_speed_mult * unscaled_dt / maxf(0.5, zoom.x)
 
 	var dyn_min := _get_fit_zoom()
 	target_zoom = clampf(target_zoom, dyn_min, MAX_ZOOM)
@@ -99,7 +97,8 @@ func _process(delta: float) -> void:
 	target_pos.y = clampf(target_pos.y, min_y, max_y)
 	position = position.lerp(target_pos, clampf(unscaled_dt * 14.0, 0.0, 1.0))
 
-	if not shake_enabled:
+	var eff_str := clampf(shake_strength, 0.0, 1.0) if shake_enabled else 0.0
+	if eff_str <= 0.005:
 		trauma = 0.0
 		_kick_offset = Vector2.ZERO
 		offset = Vector2.ZERO
@@ -114,12 +113,12 @@ func _process(delta: float) -> void:
 		return
 
 	_time += unscaled_dt * 54.0
-	var shake := pow(trauma, 1.45)
+	var shake := pow(trauma, 1.45) * eff_str
 	var zoom_comp := 1.0 / maxf(0.45, zoom.x)
 	var jitter := Vector2(
 		max_offset.x * zoom_comp * shake * (sin(_time * 1.9 + 0.4) * 0.7 + cos(_time * 3.1) * 0.3),
 		max_offset.y * zoom_comp * shake * (cos(_time * 2.5 + 1.1) * 0.7 + sin(_time * 3.7) * 0.3)
 	)
-	offset = jitter + _kick_offset * zoom_comp
+	offset = jitter + _kick_offset * zoom_comp * eff_str
 	rotation = max_roll * shake * sin(_time * 1.5)
 	trauma = maxf(0.0, trauma - decay * unscaled_dt)

@@ -503,7 +503,7 @@ func _build_help_modal() -> void:
 		{
 			"title": "2. KONTROLLER, TUZAKLAR & KAMERA",
 			"col": Color(1.0, 0.88, 0.34),
-			"body": "• BOŞ PEDE TIKLA: 9 Kuleli Hızlı İnşa Çarkını açar.\n• KULEYE TIKLA: Yükselt, Birleştir, Hedef Seç veya Sat menüsü.\n• ALT ÇUBUKTAN SÜRÜKLE: Doğrudan boş pede kule kur.\n• [1 - 9]: Kule seç  |  [Q] Diken  •  [W] Gök Yıldırımı  •  [E] Okçu Barikatı\n• [SPACE]: Sonraki dalgayı başlat  |  [WASD / Ok / Orta Tık]: Haritada gez\n• [Fare Tekerleği]: Yakınlaştır / Uzaklaştır\n• [M] Tarif Kitabı  •  [B] Düşman Ansiklopedisi  •  [H] Yardım  •  [ESC] Menü"
+			"body": "• BOŞ PEDE TIKLA: 9 Kuleli Hızlı İnşa Çarkını açar  |  ALT ÇUBUKTAN SÜRÜKLE: Doğrudan kur.\n• [1 - 9]: Kule seç  |  [Q] Diken (15g)  •  [W] Gök Yıldırımı (25g)  •  [E] Barikat (20g)\n• SEÇİLİ KULE KISAYOLLARI: [U] Geliştir  •  [T] Hedef Değiştir  •  [Del] Sat (Sv.3+ çift onaylı)\n• [SPACE]: Sonraki dalga  •  [F / Tab]: 1x/2x/3x Hız  •  [Ok Tuşları / Orta Tık]: Haritada gez\n• [Fare Tekerleği]: Yakınlaştır  •  [M] Tarifler & Kombolar  •  [B] Düşmanlar  •  [H] Yardım  •  [ESC] Menü"
 		},
 		{
 			"title": "3. KULE SET SİNERJİLERİ (PASİF TAKIM BONUSLARI)",
@@ -950,6 +950,25 @@ func _build_pause_settings() -> void:
 		_save.save_data()
 	)
 	v.add_child(_chk_screen_shake)
+
+	# E5: Screen Shake Strength 0-100% Slider + Reduce Flash Accessibility Toggle
+	_add_slider_row(v, Loc.t("Sarsıntı Şiddeti", "Shake Strength"), 0.0, 1.0, 0.05, float(_save.settings.get("shake_strength", 1.0)), func(val: float):
+		_save.settings["shake_strength"] = val
+		_camera.shake_strength = val
+		_camera.shake_enabled = val > 0.01
+		_save.save_data()
+	)
+
+	var chk_flash := CheckButton.new()
+	chk_flash.text = Loc.t("Flaş / Nabız Efektlerini Azalt", "Reduce Flashing Effects")
+	chk_flash.button_pressed = bool(_save.settings.get("reduce_flash", false))
+	chk_flash.add_theme_font_size_override("font_size", 15)
+	chk_flash.toggled.connect(func(on: bool):
+		_save.settings["reduce_flash"] = on
+		_camera.reduce_flash = on
+		_save.save_data()
+	)
+	v.add_child(chk_flash)
 
 	_btn_lang = Button.new()
 	_btn_lang.text = Loc.t("Dil / Language: Türkçe (TR → EN)", "Language / Dil: English (EN → TR)")

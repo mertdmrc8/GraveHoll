@@ -256,7 +256,47 @@ func _run_suite() -> void:
 	# ------------------------------------------------------------------
 	# 9. High-Precision Combat Microbenchmark & Orphan Node Leak Gate
 	# ------------------------------------------------------------------
-	print("\n[QA 9] Combat Microbenchmark (Time.get_ticks_usec) & Orphan Leak Gate")
+	print("\n[QA 9] v1.1.0 Systems (InputMap, Sell Guard, Boss Bar, Upgrade Preview, Endless)")
+	_check(InputMap.has_action("cycle_speed") and InputMap.has_action("tower_upgrade") and InputMap.has_action("trap_lightning"), "InputMap actions registered")
+	var cam_up_has_w := false
+	for ev in InputMap.action_get_events("cam_up"):
+		if ev is InputEventKey and (ev.physical_keycode == KEY_W or ev.keycode == KEY_W):
+			cam_up_has_w = true
+	_check(not cam_up_has_w, "Ç1: Camera pan no longer conflicts with [W] Sky Lightning trap")
+
+	game._on_restart_game()
+	await process_frame
+	game._state.gold = 3000
+	game._try_build_tower(0, "fire_tower")
+	await process_frame
+	var t_sv3: TowerEntity = game._pad_towers[0]
+	game._select_tower(t_sv3, false)
+	_check(game._hud._insp_upgrade_preview.visible and "→" in game._hud._insp_upgrade_preview.text, "E13: Upgrade Before->After preview shown (%s)" % game._hud._insp_upgrade_preview.text)
+	t_sv3.level = 2 # Sv.3
+	game._select_tower(t_sv3, false)
+	game._hud.trigger_sell_shortcut()
+	await process_frame
+	_check(game._pad_towers.has(0), "E3: First sell click on Sv.3 tower asks confirmation instead of selling immediately")
+	game._hud.trigger_sell_shortcut()
+	await process_frame
+	_check(not game._pad_towers.has(0), "E3: Second sell click on Sv.3 tower completes sale")
+
+	game._spawn_enemy("orc_warlord_boss", 0)
+	await process_frame
+	var boss_en: EnemyEntity = get_nodes_in_group("enemies")[0]
+	game._hud.update_boss_bar(boss_en)
+	_check(game._hud._boss_bar_panel.visible and boss_en.max_hp > 0.0, "E8: Top-HUD Boss Bar displays live Boss HP")
+	game._hud.update_enemy_hover(boss_en, Vector2(640.0, 360.0))
+	_check(game._hud._enemy_hover_panel.visible and not game._hud._enemy_hover_title.text.is_empty(), "E2: Enemy Hover Card displays live enemy name, HP & traits")
+	game._hud.update_enemy_hover(null, Vector2.ZERO)
+	game._state.lives = 3
+	game._hud._process(0.05)
+	_check(game._hud._low_hp_vignette.visible, "E10a: Low Castle HP vignette activates at <= 5 HP")
+
+	var end_w25: Dictionary = GameData.get_wave_config("region1", 24, true)
+	_check(not end_w25.get("groups", []).is_empty(), "E7: Endless Siege generates procedural Wave 25 cleanly")
+
+	print("\n[QA 10] Combat Microbenchmark (Time.get_ticks_usec), Projectile Pool & Orphan Leak Gate")
 	game._on_restart_game()
 	await process_frame
 	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
