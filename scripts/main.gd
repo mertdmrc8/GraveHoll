@@ -35,6 +35,8 @@ var _active_castle_pos := Vector2(2395, 674)
 var _pad_nodes: Array[Sprite2D] = []
 var _portal_sprites: Array[Sprite2D] = []
 var _castle_sprite: Sprite2D
+var _castle_shake_tween: Tween = null
+var _current_wave_has_boss: bool = false
 var _pad_towers: Dictionary = {}
 var _selected_tower: TowerEntity = null
 var _build_tower_id: String = ""
@@ -348,11 +350,12 @@ func _on_resume_active_battle() -> void:
 		return
 	get_tree().paused = false
 	_state.is_in_menu = false
+	Engine.time_scale = _state.game_speed
 	_camera.pan_enabled = true
 	_hud.show_campaign_map(false, false)
 	if not _state.wave_active:
 		_refresh_portal_preview()
-	_audio.play_music("battle")
+	_audio.play_music("boss" if (_state.wave_active and _current_wave_has_boss) else "battle")
 
 func _on_language_changed() -> void:
 	_refresh_selected_inspector()
@@ -390,6 +393,16 @@ func _on_game_ended(won: bool) -> void:
 	_hud.show_end_screen(won, mvp_info)
 
 func _clear_battlefield() -> void:
+	_early_call_timer = 0.0
+	_hitstop_active = false
+	_current_wave_has_boss = false
+	Engine.time_scale = _state.game_speed
+	if _castle_shake_tween != null and _castle_shake_tween.is_valid():
+		_castle_shake_tween.kill()
+	_castle_shake_tween = null
+	if _castle_sprite != null and is_instance_valid(_castle_sprite):
+		_castle_sprite.position = _active_castle_pos
+		_castle_sprite.modulate = Color.WHITE
 	for t in _pad_towers.values():
 		if is_instance_valid(t):
 			t.queue_free()
@@ -403,6 +416,13 @@ func _clear_battlefield() -> void:
 		node.queue_free()
 	for c in _proj_layer.get_children():
 		c.queue_free()
+	VfxBurst.clear_pools(false)
+	for c in _vfx_layer.get_children():
+		c.queue_free()
+
+func _exit_tree() -> void:
+	VfxBurst.clear_pools(true)
+	_tex_cache.clear()
 
 func _cancel_all_modes() -> void:
 	if _pad_press_idx >= 0 and _pad_towers.has(_pad_press_idx) and is_instance_valid(_pad_towers[_pad_press_idx]):
@@ -612,12 +632,6 @@ func _execute_pad_drop(src_idx: int, dst_idx: int) -> void:
 		return
 
 	if not _pad_towers.has(dst_idx):
-		if _state.wave_active:
-			src_tower.modulate.a = 1.0
-			_audio.play("base_hit", -14.0, 0.04, 1.35)
-			VfxBurst.spawn_ring(_vfx_layer, _active_pads[dst_idx], 64.0, Color(1.0, 0.32, 0.26, 0.85), 0.30, 3.5)
-			VfxBurst.spawn_popup(_vfx_layer, _active_pads[dst_idx] + Vector2(0, -40), Loc.t("Dalga aktifken kule taşınamaz!", "Cannot move towers during a wave!"), Color(1.0, 0.42, 0.34), 19, true)
-			return
 		_pad_towers.erase(src_idx)
 		_pad_towers[dst_idx] = src_tower
 		src_tower.pad_index = dst_idx
@@ -651,13 +665,6 @@ func _execute_pad_drop(src_idx: int, dst_idx: int) -> void:
 		_recompute_rune_auras()
 		_state.update_synergies(_pad_towers.values())
 		_select_tower(dst_tower)
-		return
-
-	if _state.wave_active:
-		src_tower.modulate.a = 1.0
-		_audio.play("base_hit", -14.0, 0.04, 1.35)
-		VfxBurst.spawn_ring(_vfx_layer, _active_pads[dst_idx], 64.0, Color(1.0, 0.32, 0.26, 0.85), 0.30, 3.5)
-		VfxBurst.spawn_popup(_vfx_layer, _active_pads[dst_idx] + Vector2(0, -40), Loc.t("Dalga aktifken yer değiştirilemez!", "Cannot swap towers during a wave!"), Color(1.0, 0.42, 0.34), 19, true)
 		return
 
 	_pad_towers[src_idx] = dst_tower
@@ -714,7 +721,7 @@ func _start_next_wave() -> void:
 		_state.add_gold(early_bonus)
 		_audio.play("coin", -4.0, 0.05)
 		if not _active_portal_positions.is_empty():
-			VfxBurst.spawn_popup(_vfx_layer, _active_portal_positions[0] + Vector2(90, -55), "+%dg ERKEN ÇAĞIR!" % early_bonus, Color(1.0, 0.90, 0.28), 22, true)
+			VfxBurst.spawn_popup(_vfx_layer, _active_portal_positions[0] + Vector2(90, -55), Loc.t("+%dg ERKEN ÇAĞIR!", "+%dg EARLY CALL!") % early_bonus, Color(1.0, 0.90, 0.28), 22, true)
 	_early_call_timer = 0.0
 	if _pad_press_idx >= 0 and _pad_towers.has(_pad_press_idx) and is_instance_valid(_pad_towers[_pad_press_idx]):
 		_pad_towers[_pad_press_idx].modulate.a = 1.0
@@ -758,6 +765,7 @@ func _start_next_wave() -> void:
 			})
 			lane_cursor += 1
 	_spawn_queue.sort_custom(func(a, b): return float(a["time"]) < float(b["time"]))
+	_current_wave_has_boss = has_boss
 	_audio.play_music("boss" if has_boss else "battle")
 
 func _spawn_enemy(enemy_id: String, lane_idx: int = 0, custom_pos: Vector2 = Vector2.INF, custom_wp: int = -1, custom_lane: Array = [], split_child: bool = false) -> void:
@@ -870,13 +878,16 @@ func _on_enemy_reached_castle(_e: EnemyEntity, lives_dmg: int) -> void:
 	_camera.add_trauma(0.72)
 	_camera.add_kick(Vector2(1.0, 0.0), 22.0)
 	if _castle_sprite != null and is_instance_valid(_castle_sprite):
-		var c_base := _castle_sprite.position
-		var tw := create_tween()
-		tw.tween_property(_castle_sprite, "modulate", Color(1.5, 0.45, 0.40), 0.06)
-		tw.parallel().tween_property(_castle_sprite, "position", c_base + Vector2(12.0, 0.0), 0.06)
-		tw.tween_property(_castle_sprite, "position", c_base + Vector2(-10.0, 0.0), 0.06)
-		tw.tween_property(_castle_sprite, "position", c_base, 0.12)
-		tw.parallel().tween_property(_castle_sprite, "modulate", Color.WHITE, 0.18)
+		if _castle_shake_tween != null and _castle_shake_tween.is_valid():
+			_castle_shake_tween.kill()
+		var c_base := _active_castle_pos
+		_castle_sprite.position = c_base
+		_castle_shake_tween = create_tween()
+		_castle_shake_tween.tween_property(_castle_sprite, "modulate", Color(1.5, 0.45, 0.40), 0.06)
+		_castle_shake_tween.parallel().tween_property(_castle_sprite, "position", c_base + Vector2(12.0, 0.0), 0.06)
+		_castle_shake_tween.tween_property(_castle_sprite, "position", c_base + Vector2(-10.0, 0.0), 0.06)
+		_castle_shake_tween.tween_property(_castle_sprite, "position", c_base, 0.12)
+		_castle_shake_tween.parallel().tween_property(_castle_sprite, "modulate", Color.WHITE, 0.18)
 	VfxBurst.spawn_ring(_vfx_layer, _active_castle_pos, 145.0, Color(1.0, 0.25, 0.22, 0.92), 0.45, 7.0)
 	VfxBurst.spawn_popup(_vfx_layer, _active_castle_pos + Vector2(0, -100), "-%d %s!" % [lives_dmg, Loc.t("CAN", "HP")], Color(1.0, 0.28, 0.25), 26, true)
 
@@ -909,7 +920,7 @@ func _process(delta: float) -> void:
 		if _spawn_queue.is_empty() and get_tree().get_nodes_in_group("enemies").is_empty():
 			_on_wave_cleared()
 	else:
-		if _state.current_wave > 0 and _state.current_wave < _state.level_waves_total:
+		if _state.current_wave > 0 and _state.current_wave < _state.level_waves_total and not _hud.is_any_modal_open():
 			if _early_call_timer > 0.0:
 				_early_call_timer = maxf(0.0, _early_call_timer - delta)
 				var eb := _calc_early_call_gold()
@@ -925,6 +936,8 @@ func _process(delta: float) -> void:
 
 func _on_wave_cleared() -> void:
 	_state.wave_active = false
+	_current_wave_has_boss = false
+	_refresh_selected_inspector()
 	var base_bonus := 18 + _state.current_wave * 3
 	var is_perfect := not _state.leaked_this_wave
 	var perfect_bonus := (12 + _state.current_wave * 2) if is_perfect else 0

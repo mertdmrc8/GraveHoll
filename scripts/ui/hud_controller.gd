@@ -132,7 +132,7 @@ func setup(gs: GameState, audio: AudioManager, save_mgr: SaveManager, cam: Camer
 	show_main_menu(true, false)
 
 func is_any_modal_open() -> bool:
-	return (_recipe_overlay != null and _recipe_overlay.visible) or (modals != null and modals.is_any_open())
+	return (_recipe_overlay != null and _recipe_overlay.visible) or (_draft_overlay != null and _draft_overlay.visible) or (_end_overlay != null and _end_overlay.visible) or (modals != null and modals.is_any_open())
 
 func toggle_recipe_book() -> void:
 	if _recipe_overlay == null:

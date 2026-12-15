@@ -6,6 +6,14 @@ extends Node2D
 
 static var _tex_cache: Dictionary = {}
 
+static func clear_pools(clear_textures: bool = false) -> void:
+	for lbl in _popup_pool:
+		if is_instance_valid(lbl) and not lbl.is_queued_for_deletion():
+			lbl.queue_free()
+	_popup_pool.clear()
+	if clear_textures:
+		_tex_cache.clear()
+
 static func _get_tex(path: String) -> Texture2D:
 	if not _tex_cache.has(path):
 		if ResourceLoader.exists(path):

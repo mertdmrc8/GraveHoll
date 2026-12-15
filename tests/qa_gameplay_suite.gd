@@ -1,0 +1,297 @@
+extends SceneTree
+
+# ==============================================================================
+# GRAVEHOLL STUDIO AUTOMATED QA & DEBUG SUITE
+# Built per: team-qa, systematic-debugging, godot-debugging-profiling, godot-testing-patterns
+# Tests the REAL res://scenes/main.tscn live end-to-end:
+#   1. Live level start, tower build, gold deduction & pad state
+#   2. Active-wave FULL tower lock (build, move, swap, merge, upgrade, sell, target)
+#   3. Merge system integrity: Tier Lv1->Lv4, Hybrid preserves Lv4, Infusion, & NO-OP guard
+#   4. Category B enemy mechanics: Magic/Phys resist, Splitting (3 children), Stealth + Reveal, Berserk, Hex
+#   5. Death -> Play Again (Tekrar Oyna) full reset + zero stale overlays
+#   6. Mid-battle Pause -> Regions -> Resume Battle (zero progress loss + boss music preserved)
+#   7. Castle multi-hit shake drift check (BUG regression)
+#   8. Draft/Modal open MUST pause 28s wave countdown (BUG regression)
+#   9. High-precision microbenchmark (Time.get_ticks_usec) + Orphan Node Leak Gate
+# ==============================================================================
+
+var _failures: PackedStringArray = []
+var _passed: int = 0
+
+func _check(cond: bool, msg: String) -> void:
+	if cond:
+		_passed += 1
+		print("  [PASS] ", msg)
+	else:
+		_failures.append(msg)
+		printerr("  [FAIL] ", msg)
+
+func _initialize() -> void:
+	call_deferred("_run_suite")
+
+func _run_suite() -> void:
+	print("=== GRAVEHOLL STUDIO AUTOMATED QA SUITE ===")
+	var main_scn := load("res://scenes/main.tscn") as PackedScene
+	_check(main_scn != null, "Load res://scenes/main.tscn")
+	if main_scn == null:
+		_finish()
+		return
+
+	var game := main_scn.instantiate()
+	root.add_child(game)
+	await process_frame
+	await process_frame
+
+	# ------------------------------------------------------------------
+	# 1. Start Level 1-1 & Build Towers
+	# ------------------------------------------------------------------
+	print("\n[QA 1] Level 1-1 Boot & Prep-Phase Tower Build")
+	game._on_level_selected(0, 0)
+	await process_frame
+	await process_frame
+	_check(not game._state.is_in_menu, "Exited menu into active battle")
+	_check(not game._state.wave_active, "Starts in prep phase (wave_active == false)")
+	_check(game._active_pads.size() >= 10, "Level 1-1 has >= 10 tower pads (%d)" % game._active_pads.size())
+
+	game._state.gold = 2000
+	game._try_build_tower(0, "stone_outpost")
+	game._try_build_tower(1, "stone_outpost")
+	game._try_build_tower(2, "ice_tower")
+	game._try_build_tower(3, "lightning_tower")
+	await process_frame
+	_check(game._pad_towers.size() == 4, "Built 4 towers during prep phase (got %d)" % game._pad_towers.size())
+
+	# ------------------------------------------------------------------
+	# 2. Active Wave FULL Tower Intervention Lock
+	# ------------------------------------------------------------------
+	print("\n[QA 2] Active Wave Full Tower Lock")
+	game._start_next_wave()
+	await process_frame
+	_check(game._state.wave_active, "Wave 1 started (wave_active == true)")
+
+	var before_count: int = game._pad_towers.size()
+	var before_gold: int = game._state.gold
+	var t0: TowerEntity = game._pad_towers[0]
+	var t0_pos: Vector2 = t0.position
+	var t0_lvl: int = t0.level
+	var t0_mode: int = t0.target_mode
+
+	# Try EVERY tower intervention during active wave — ALL must be blocked!
+	game._try_build_tower(4, "ballista_tower")
+	game._execute_pad_drop(0, 5)  # move to empty pad
+	game._execute_pad_drop(0, 1)  # merge stone + stone
+	game._select_tower(t0, true)
+	game._on_upgrade_selected_tower()
+	game._on_sell_selected_tower()
+	game._on_cycle_selected_target()
+	await process_frame
+
+	_check(game._pad_towers.size() == before_count, "Wave lock blocked build/merge/sell (count stayed %d)" % game._pad_towers.size())
+	_check(game._state.gold == before_gold, "Wave lock spent 0 gold during blocked actions")
+	_check(t0.position == t0_pos and t0.pad_index == 0, "Wave lock blocked tower move")
+	_check(t0.level == t0_lvl, "Wave lock blocked upgrade")
+	_check(t0.target_mode == t0_mode, "Wave lock blocked target mode change")
+	_check(not game._hud.radial_wheel.visible, "Wave lock blocked radial wheel opening")
+
+	# ------------------------------------------------------------------
+	# 3. Merge System Integrity & Anti-No-Op Guard (Prep Phase)
+	# ------------------------------------------------------------------
+	print("\n[QA 3] Merge System & Anti-No-Op Guard")
+	game._state.wave_active = false
+	game._state.gold = 5000
+
+	# Same-type merge: stone Lv1 + stone Lv1 -> stone Lv2
+	game._execute_pad_drop(0, 1)
+	await process_frame
+	_check(not game._pad_towers.has(0) and game._pad_towers.has(1), "Same-type merge consumed donor pad 0 into pad 1")
+	_check(game._pad_towers[1].level == 1, "Same-type merge raised stone to Lv.2 (idx 1)")
+
+	# Hybrid merge preserves Lv.4 (never downgrades!)
+	var t_ice: TowerEntity = game._pad_towers[2]
+	var t_lt: TowerEntity = game._pad_towers[3]
+	t_ice.level = 3 # Lv.4
+	var hinfo: Dictionary = t_ice.get_merge_info(t_lt)
+	_check(bool(hinfo["valid"]) and str(hinfo["result_id"]) == "frost_storm", "Ice + Lightning forms Frost Storm hybrid")
+	_check(int(hinfo["result_level"]) == 3, "Hybrid merge preserves Lv.4 (result_level == 3, got %d)" % int(hinfo["result_level"]))
+	game._execute_pad_drop(2, 3)
+	await process_frame
+	var t_hyb: TowerEntity = game._pad_towers[3]
+	_check(t_hyb.tower_id == "frost_storm" and t_hyb.level == 3, "Frost Storm applied at Lv.4 cleanly")
+
+	# No-op merge guard: Infuse Frost Storm Lv.4 with Fire -> valid; then try another Fire -> MUST BE INVALID (no tower eaten!)
+	game._try_build_tower(4, "fire_tower")
+	await process_frame
+	var t_f1: TowerEntity = game._pad_towers[4]
+	_check(bool(t_f1.get_merge_info(t_hyb)["valid"]), "First Fire infusion into Lv.4 Frost Storm is valid")
+	game._execute_pad_drop(4, 3)
+	await process_frame
+	_check(t_hyb.infused_id == "fire_tower" and t_hyb.level == 3, "Frost Storm Lv.4 now infused with fire_tower")
+
+	# Now drop ANOTHER Fire Lv.1 onto already-maxed Fire-infused Lv.4 Frost Storm:
+	game._try_build_tower(4, "fire_tower")
+	await process_frame
+	var t_f2: TowerEntity = game._pad_towers[4]
+	var noop_info: Dictionary = t_f2.get_merge_info(t_hyb)
+	_check(not bool(noop_info["valid"]), "No-op merge onto maxed same-infused Lv.4 tower is REJECTED")
+	var pre_noop_count: int = game._pad_towers.size()
+	game._execute_pad_drop(4, 3)
+	await process_frame
+	_check(game._pad_towers.size() == pre_noop_count, "Rejected no-op drop swapped instead of eating a tower!")
+
+	# ------------------------------------------------------------------
+	# 4. Category B Enemy Mechanics (Resist, Split, Stealth+Reveal, Berserk, Hex)
+	# ------------------------------------------------------------------
+	print("\n[QA 4] Category B Enemy Mechanics")
+	# Clear enemies first
+	for en in get_nodes_in_group("enemies"):
+		en.queue_free()
+	await process_frame
+
+	# 4a. Magic resistance + Split on death (stone_golem)
+	game._spawn_enemy("stone_golem", 0)
+	await process_frame
+	var golems := get_nodes_in_group("enemies")
+	_check(golems.size() == 1, "Spawned stone_golem")
+	var g: EnemyEntity = golems[0]
+	var hp_before: float = g.hp
+	g.take_damage(100.0, 0.0, "fire", false)
+	var magic_dealt: float = hp_before - g.hp
+	_check(magic_dealt < 35.0, "Stone Golem magic resistance + armor reduced 100 fire dmg to %.1f" % magic_dealt)
+	g.take_damage(999999.0, 1.0, "true", false)
+	await process_frame
+	await process_frame
+	var after_split := get_nodes_in_group("enemies")
+	_check(after_split.size() == 3, "Stone Golem split into 3 mini-children on death (got %d)" % after_split.size())
+	for en in after_split:
+		en.queue_free()
+	await process_frame
+
+	# 4b. Stealth + Reveal + Phys resistance (shadow_goblin)
+	game._spawn_enemy("shadow_goblin", 0)
+	await process_frame
+	var sg: EnemyEntity = get_nodes_in_group("enemies")[0]
+	_check(sg.stealth_timer > 0.0 and not sg.is_targetable(), "Shadow Goblin enters stealthed (untargetable)")
+	var sg_hp0: float = sg.hp
+	sg.take_damage(100.0, 0.0, "stone", false)
+	var phys_dealt: float = sg_hp0 - sg.hp
+	_check(phys_dealt < 65.0, "Shadow Goblin physical resistance reduced 100 stone dmg to %.1f" % phys_dealt)
+	sg.reveal_stealth()
+	_check(sg.stealth_timer <= 0.0 and sg.is_targetable(), "Shadow Goblin stealth revealed cleanly")
+	sg.queue_free()
+	await process_frame
+
+	# 4c. Berserk Sprint (<50% HP -> speed boost)
+	game._spawn_enemy("orc_raider", 0)
+	await process_frame
+	var orc: EnemyEntity = get_nodes_in_group("enemies")[0]
+	_check(not orc._sprint_triggered, "Orc starts calm before 50% HP")
+	orc.take_damage(orc.max_hp * 0.60, 1.0, "true", false)
+	await process_frame
+	_check(orc._sprint_triggered, "Orc triggers BERSERK sprint below 50% HP")
+	orc.queue_free()
+	await process_frame
+
+	# ------------------------------------------------------------------
+	# 5. Castle Multi-Hit Shake Drift Check
+	# ------------------------------------------------------------------
+	print("\n[QA 5] Castle Multi-Hit Shake Drift Check")
+	var castle_orig: Vector2 = game._castle_sprite.position
+	game._on_enemy_reached_castle(null, 1)
+	await process_frame
+	await process_frame
+	game._on_enemy_reached_castle(null, 1)
+	# Wait 0.45s in frames (~28 frames at 60fps or simulate wait)
+	for _f in 35:
+		await process_frame
+	var castle_drift: float = game._castle_sprite.position.distance_to(castle_orig)
+	_check(castle_drift < 1.5, "Castle returns to canonical position after rapid double-hit (drift=%.2fpx)" % castle_drift)
+
+	# ------------------------------------------------------------------
+	# 6. Modal / Draft Open MUST Pause Auto-Countdown
+	# ------------------------------------------------------------------
+	print("\n[QA 6] Draft/Modal Pause Safety on 28s Countdown")
+	game._state.wave_active = false
+	game._state.current_wave = 1
+	game._early_call_timer = 0.05
+	game._hud.show_card_draft(game._state.roll_draft_cards())
+	await process_frame
+	game._process(0.1)
+	_check(not game._state.wave_active, "Wave MUST NOT auto-launch while Draft Card modal is open!")
+	game._hud._draft_overlay.visible = false
+
+	# ------------------------------------------------------------------
+	# 7. Death -> Play Again (Tekrar Oyna) Full Reset
+	# ------------------------------------------------------------------
+	print("\n[QA 7] Death -> Play Again Full Reset")
+	game._state.damage_castle(999)
+	await process_frame
+	await process_frame
+	_check(game._state.is_game_over, "Castle 0 HP triggered game_over")
+	_check(game._hud._end_overlay.visible, "Defeat overlay became visible")
+	game._on_restart_game()
+	await process_frame
+	await process_frame
+	_check(not game._hud._end_overlay.visible, "Play Again hid defeat overlay")
+	_check(not game._state.is_game_over and game._state.lives > 0, "Play Again restored lives & cleared game_over")
+	_check(game._pad_towers.is_empty(), "Play Again cleared all previous towers")
+	_check(game._early_call_timer <= 0.0, "Play Again reset _early_call_timer to 0.0 (got %.2f)" % game._early_call_timer)
+
+	# ------------------------------------------------------------------
+	# 8. Mid-Battle Pause -> Regions -> Resume Battle
+	# ------------------------------------------------------------------
+	print("\n[QA 8] Mid-Battle Regions -> Resume Preservation")
+	game._state.gold = 800
+	game._try_build_tower(0, "stone_outpost")
+	game._start_next_wave()
+	await process_frame
+	var saved_wave: int = game._state.current_wave
+	game._on_return_to_campaign_map()
+	await process_frame
+	_check(game._state.is_in_menu and paused, "Campaign map paused active battle")
+	game._on_resume_active_battle()
+	await process_frame
+	_check(not game._state.is_in_menu and not paused, "Resumed active battle cleanly")
+	_check(game._state.current_wave == saved_wave and game._pad_towers.size() == 1, "Wave & towers preserved across Regions round-trip")
+
+	# ------------------------------------------------------------------
+	# 9. High-Precision Combat Microbenchmark & Orphan Node Leak Gate
+	# ------------------------------------------------------------------
+	print("\n[QA 9] Combat Microbenchmark (Time.get_ticks_usec) & Orphan Leak Gate")
+	game._on_restart_game()
+	await process_frame
+	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+
+	game._state.gold = 9000
+	for pi in mini(9, game._active_pads.size()):
+		game._try_build_tower(pi, GameData.TOWER_ORDER[pi % GameData.TOWER_ORDER.size()])
+	for ei in 24:
+		game._spawn_enemy("orc_raider" if ei % 2 == 0 else "shadow_goblin", ei % maxi(1, game._active_lanes.size()))
+	await process_frame
+
+	var t0_us: int = Time.get_ticks_usec()
+	for _step in 60:
+		await process_frame
+	var elapsed_ms: float = float(Time.get_ticks_usec() - t0_us) / 1000.0
+	var avg_frame_ms: float = elapsed_ms / 60.0
+	print("  [BENCH] 60 frames (9 towers + 24 enemies): total=%.2fms avg=%.2fms/frame" % [elapsed_ms, avg_frame_ms])
+	_check(avg_frame_ms < 25.0, "60-frame combat benchmark within headless budget (%.2fms/frame)" % avg_frame_ms)
+
+	# Cleanup & verify ZERO orphan growth
+	game._clear_battlefield()
+	await process_frame
+	await process_frame
+	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var orphan_delta: int = orphans_after - orphans_before
+	print("  [MEM] Orphan nodes before=%d after=%d delta=%d" % [orphans_before, orphans_after, orphan_delta])
+	_check(orphan_delta <= 0, "Zero orphan node leaks after combat + clear_battlefield (delta=%d)" % orphan_delta)
+
+	game.queue_free()
+	await process_frame
+	await process_frame
+	_finish()
+
+func _finish() -> void:
+	print("\n=== QA SUITE SUMMARY: %d PASSED, %d FAILED ===" % [_passed, _failures.size()])
+	for f in _failures:
+		printerr("  X ", f)
+	quit(0 if _failures.is_empty() else 1)

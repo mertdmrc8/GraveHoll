@@ -272,3 +272,25 @@ func toggle_mute() -> bool:
 		cur_p.volume_db = 0.0
 		cur_p.play()
 	return muted
+
+func _exit_tree() -> void:
+	if _duck_tween != null and _duck_tween.is_valid():
+		_duck_tween.kill()
+	_duck_tween = null
+	if _xfade_tween != null and _xfade_tween.is_valid():
+		_xfade_tween.kill()
+	_xfade_tween = null
+	for p in _players:
+		if is_instance_valid(p):
+			p.stop()
+			p.stream = null
+	_players.clear()
+	if is_instance_valid(_music_a):
+		_music_a.stop()
+		_music_a.stream = null
+	if is_instance_valid(_music_b):
+		_music_b.stop()
+		_music_b.stream = null
+	_randomizers.clear()
+	_streams.clear()
+	_music_streams.clear()
