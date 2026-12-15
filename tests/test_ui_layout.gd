@@ -197,8 +197,18 @@ func _initialize() -> void:
 			failed += _audit_tree(hud.modals, screen, prefix + " Help")
 
 			hud.modals.open_update_checker(false, false)
+			var long_notes := ""
+			for li in 40:
+				long_notes += "- Güncelleme notu satır %d: Uzun açıklama metni kaydırma kutusundan asla taşmamalı.\n" % (li + 1)
+			hud.modals._upd_notes_lbl.text = long_notes
+			hud.modals._upd_btn_install.visible = true
+			await process_frame
 			await process_frame
 			failed += _audit_tree(hud.modals, screen, prefix + " UpdateCenter")
+			var close_rect: Rect2 = hud.modals._upd_btn_close.get_global_rect()
+			if close_rect.end.y > screen.size.y or close_rect.position.y < 0.0:
+				failed += 1
+				push_error("[%s] Regression: UpdateCenter close button pushed off-screen: %s" % [prefix, str(close_rect)])
 
 			hud.modals.close_all()
 			hud.modals.toggle_pause_settings(true)

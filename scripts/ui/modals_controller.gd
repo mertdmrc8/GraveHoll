@@ -558,20 +558,42 @@ func _build_update_modal() -> void:
 	_update_overlay.add_child(c)
 
 	var p := PanelContainer.new()
-	p.custom_minimum_size = Vector2(680, 440)
+	p.custom_minimum_size = Vector2(720, 500)
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	p.add_theme_stylebox_override("panel", _make_style(Color(0.08, 0.10, 0.13, 0.98), Color(0.36, 0.88, 1.0), 3, 18))
 	c.add_child(p)
 
 	var v := VBoxContainer.new()
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 14)
+	v.custom_minimum_size = Vector2(676, 456)
+	v.add_theme_constant_override("separation", 12)
 	p.add_child(v)
+
+	# Header row with title + always-reachable top-right close X button
+	var hrow := HBoxContainer.new()
+	hrow.add_theme_constant_override("separation", 8)
+	v.add_child(hrow)
+
+	var spacer_l := Control.new()
+	spacer_l.custom_minimum_size = Vector2(40, 0)
+	hrow.add_child(spacer_l)
 
 	var ttl := Label.new()
 	ttl.text = Loc.t("GÜNCELLEME MERKEZİ", "UPDATE CENTER")
 	ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiTheme.style_label(ttl, 26, UiTheme.COL_SAPPHIRE, true, 3)
-	v.add_child(ttl)
+	hrow.add_child(ttl)
+
+	var btn_x := Button.new()
+	btn_x.text = "✕"
+	btn_x.custom_minimum_size = Vector2(40, 38)
+	_style_btn(btn_x, Color(0.46, 0.14, 0.14), Color(0.66, 0.20, 0.18), Color(1.0, 0.52, 0.42), 16)
+	btn_x.pressed.connect(func():
+		if _upd_btn_close != null and not _upd_btn_close.disabled:
+			close_all()
+	)
+	hrow.add_child(btn_x)
 
 	_upd_ver_lbl = Label.new()
 	_upd_ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -582,25 +604,38 @@ func _build_update_modal() -> void:
 	_upd_status_lbl.text = Loc.t("GitHub kontrol ediliyor...", "Checking GitHub...")
 	_upd_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_upd_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_upd_status_lbl.custom_minimum_size = Vector2(650, 0)
 	UiTheme.style_label(_upd_status_lbl, 18, UiTheme.COL_GOLD, true, 2)
 	v.add_child(_upd_status_lbl)
 
+	# Fixed-height scrollable changelog box — NEVER stretches the modal off-screen!
 	var notes_panel := PanelContainer.new()
-	notes_panel.custom_minimum_size = Vector2(0, 110)
-	notes_panel.add_theme_stylebox_override("panel", _make_style(Color(0.06, 0.07, 0.09, 0.92), Color(0.28, 0.36, 0.46), 1, 10))
+	notes_panel.custom_minimum_size = Vector2(660, 220)
+	notes_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	notes_panel.add_theme_stylebox_override("panel", _make_style(Color(0.06, 0.07, 0.09, 0.94), Color(0.28, 0.36, 0.46), 1, 10))
 	v.add_child(notes_panel)
+
+	var notes_scroll := ScrollContainer.new()
+	notes_scroll.custom_minimum_size = Vector2(636, 198)
+	notes_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	notes_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	notes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	notes_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	notes_panel.add_child(notes_scroll)
 
 	_upd_notes_lbl = Label.new()
 	_upd_notes_lbl.text = ""
 	_upd_notes_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_upd_notes_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_upd_notes_lbl.custom_minimum_size = Vector2(610, 0)
 	UiTheme.style_label(_upd_notes_lbl, 13, UiTheme.COL_PARCHMENT, false, 2)
-	notes_panel.add_child(_upd_notes_lbl)
+	notes_scroll.add_child(_upd_notes_lbl)
 
 	_upd_bar = ProgressBar.new()
 	_upd_bar.min_value = 0.0
 	_upd_bar.max_value = 100.0
 	_upd_bar.value = 0.0
-	_upd_bar.custom_minimum_size = Vector2(0, 28)
+	_upd_bar.custom_minimum_size = Vector2(0, 26)
 	_upd_bar.visible = false
 	v.add_child(_upd_bar)
 
@@ -610,7 +645,7 @@ func _build_update_modal() -> void:
 	v.add_child(brow)
 
 	_upd_btn_install = Button.new()
-	_upd_btn_install.text = "GÜNCELLE & YENİDEN BAŞLAT"
+	_upd_btn_install.text = Loc.t("GÜNCELLE & YENİDEN BAŞLAT", "UPDATE & RESTART")
 	_upd_btn_install.custom_minimum_size = Vector2(260, 48)
 	_upd_btn_install.visible = false
 	_style_btn(_upd_btn_install, Color(0.16, 0.50, 0.22), Color(0.24, 0.66, 0.30), Color(0.58, 0.98, 0.48), 15)
@@ -621,7 +656,7 @@ func _build_update_modal() -> void:
 	brow.add_child(_upd_btn_install)
 
 	_upd_btn_check = Button.new()
-	_upd_btn_check.text = "TEKRAR DENETLE"
+	_upd_btn_check.text = Loc.t("TEKRAR DENETLE", "CHECK AGAIN")
 	_upd_btn_check.custom_minimum_size = Vector2(165, 48)
 	_style_btn(_upd_btn_check, Color(0.14, 0.30, 0.44), Color(0.20, 0.42, 0.62), Color(0.46, 0.88, 1.0), 14)
 	_upd_btn_check.pressed.connect(func():
@@ -631,7 +666,7 @@ func _build_update_modal() -> void:
 	brow.add_child(_upd_btn_check)
 
 	_upd_btn_close = Button.new()
-	_upd_btn_close.text = "KAPAT"
+	_upd_btn_close.text = Loc.t("KAPAT", "CLOSE")
 	_upd_btn_close.custom_minimum_size = Vector2(120, 48)
 	_style_btn(_upd_btn_close, Color(0.48, 0.16, 0.14), Color(0.66, 0.22, 0.18), Color(1.0, 0.52, 0.40), 14)
 	_upd_btn_close.pressed.connect(close_all)
