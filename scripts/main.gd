@@ -706,24 +706,33 @@ func _execute_pad_drop(src_idx: int, dst_idx: int) -> void:
 
 	var dst_tower: TowerEntity = _pad_towers[dst_idx]
 	var force_swap := Input.is_key_pressed(KEY_SHIFT)
-	var minfo := src_tower.get_merge_info(dst_tower)
-	if not force_swap and minfo["valid"]:
-		var merge_cost: int = int(minfo.get("cost", 0))
-		if merge_cost > 0 and not _state.spend_gold(merge_cost):
-			src_tower.modulate.a = 1.0
-			_audio.play("base_hit", -14.0, 0.04, 1.35)
-			VfxBurst.spawn_ring(_vfx_layer, _active_pads[dst_idx], 64.0, Color(1.0, 0.34, 0.28, 0.85), 0.30, 3.5)
-			VfxBurst.spawn_popup(_vfx_layer, _active_pads[dst_idx] + Vector2(0, -42), Loc.t("Birleştirme için %dg gerekli!", "Need %dg to merge!") % merge_cost, Color(1.0, 0.42, 0.32), 19, true)
+	if not force_swap:
+		var minfo := src_tower.get_merge_info(dst_tower)
+		if minfo["valid"]:
+			var merge_cost: int = int(minfo.get("cost", 0))
+			if merge_cost > 0 and not _state.spend_gold(merge_cost):
+				src_tower.modulate.a = 1.0
+				_audio.play("base_hit", -14.0, 0.04, 1.35)
+				VfxBurst.spawn_ring(_vfx_layer, _active_pads[dst_idx], 64.0, Color(1.0, 0.34, 0.28, 0.85), 0.30, 3.5)
+				VfxBurst.spawn_popup(_vfx_layer, _active_pads[dst_idx] + Vector2(0, -42), Loc.t("Birleştirme için %dg gerekli!", "Need %dg to merge!") % merge_cost, Color(1.0, 0.42, 0.32), 19, true)
+				return
+			var donor_inv := src_tower.total_invested + merge_cost
+			dst_tower.total_damage_dealt += src_tower.total_damage_dealt
+			dst_tower.total_kills += src_tower.total_kills
+			_pad_towers.erase(src_idx)
+			src_tower.queue_free()
+			dst_tower.apply_merge_result(minfo["result_id"], int(minfo["result_level"]), donor_inv, str(minfo.get("infusion_id", "")))
+			_spawn_merge_celebration(dst_tower, str(minfo.get("kind", "tier")), minfo["color"])
+			_recompute_rune_auras()
+			_state.update_synergies(_pad_towers.values())
+			_select_tower(dst_tower)
 			return
-		var donor_inv := src_tower.total_invested + merge_cost
-		dst_tower.total_damage_dealt += src_tower.total_damage_dealt
-		dst_tower.total_kills += src_tower.total_kills
-		_pad_towers.erase(src_idx)
-		src_tower.queue_free()
-		dst_tower.apply_merge_result(minfo["result_id"], int(minfo["result_level"]), donor_inv, str(minfo.get("infusion_id", "")))
-		_recompute_rune_auras()
-		_state.update_synergies(_pad_towers.values())
-		_select_tower(dst_tower)
+		# Strict No-Silent-Swap Guard: snap back with clear reason (Swap = Shift + Drag only!)
+		src_tower.modulate.a = 1.0
+		var reason: String = str(minfo.get("reason", Loc.t("BİRLEŞTİRİLEMEZ", "CANNOT MERGE")))
+		_audio.play("base_hit", -15.0, 0.04, 1.38)
+		VfxBurst.spawn_ring(_vfx_layer, _active_pads[dst_idx], 64.0, Color(1.0, 0.34, 0.28, 0.85), 0.30, 3.5)
+		VfxBurst.spawn_popup(_vfx_layer, _active_pads[dst_idx] + Vector2(0, -48), "✖ %s" % reason, Color(1.0, 0.44, 0.34), 18, true)
 		return
 
 	_pad_towers[src_idx] = dst_tower
@@ -740,6 +749,51 @@ func _execute_pad_drop(src_idx: int, dst_idx: int) -> void:
 	_audio.play("build", -6.0, 0.08)
 	_recompute_rune_auras()
 	_select_tower(src_tower)
+
+func _try_dock_merge(pad_idx: int, tid: String) -> void:
+	# Direct Dock-to-Tower One-Step Merge (builds & merges in one drop — works even when all pads are full!)
+	if _state.wave_active:
+		_notify_wave_tower_locked(_active_pads[pad_idx])
+		return
+	if not _pad_towers.has(pad_idx):
+		return
+	var dst_tower: TowerEntity = _pad_towers[pad_idx]
+	if not is_instance_valid(dst_tower):
+		return
+	var minfo := TowerEntity.compute_merge_preview(tid, 0, "", dst_tower, _state)
+	if not bool(minfo.get("valid", false)):
+		var reason: String = str(minfo.get("reason", Loc.t("BİRLEŞTİRİLEMEZ", "CANNOT MERGE")))
+		_audio.play("base_hit", -15.0, 0.04, 1.38)
+		VfxBurst.spawn_ring(_vfx_layer, _active_pads[pad_idx], 64.0, Color(1.0, 0.34, 0.28, 0.85), 0.30, 3.5)
+		VfxBurst.spawn_popup(_vfx_layer, _active_pads[pad_idx] + Vector2(0, -48), "✖ %s" % reason, Color(1.0, 0.44, 0.34), 18, true)
+		return
+	var base_cost: int = int(GameData.TOWERS[tid]["cost"])
+	var forge_cost: int = int(minfo.get("cost", 0))
+	var total_cost := base_cost + forge_cost
+	if not _state.spend_gold(total_cost):
+		_audio.play("base_hit", -14.0, 0.04, 1.35)
+		VfxBurst.spawn_ring(_vfx_layer, _active_pads[pad_idx], 64.0, Color(1.0, 0.34, 0.28, 0.85), 0.30, 3.5)
+		VfxBurst.spawn_popup(_vfx_layer, _active_pads[pad_idx] + Vector2(0, -48), Loc.t("Kur+Merge için %dg gerekli!", "Need %dg to build & merge!") % total_cost, Color(1.0, 0.42, 0.32), 18, true)
+		return
+	dst_tower.apply_merge_result(minfo["result_id"], int(minfo["result_level"]), total_cost, str(minfo.get("infusion_id", "")))
+	_spawn_merge_celebration(dst_tower, str(minfo.get("kind", "tier")), minfo["color"])
+	_recompute_rune_auras()
+	_state.update_synergies(_pad_towers.values())
+	_select_tower(dst_tower)
+
+func _spawn_merge_celebration(t: TowerEntity, kind: String, col: Color) -> void:
+	var pop_txt := ""
+	if t.is_legendary_tier():
+		pop_txt = Loc.t("★ EFSANEVİ SV.4! ★", "★ LEGENDARY LV.4! ★")
+		_trigger_hitstop(0.045)
+	elif kind == "hybrid":
+		pop_txt = "★ %s: %s!" % [Loc.t("HİBRİT", "HYBRID"), t.get_display_name().to_upper()]
+		_trigger_hitstop(0.040)
+	elif kind == "infusion":
+		pop_txt = "✦ %s: %s!" % [Loc.t("FÜZYON", "FUSION"), t.get_display_name()]
+	else:
+		pop_txt = "▲ %s SV.%d!" % [Loc.t("EVRİM", "EVOLVED"), t.level + 1]
+	VfxBurst.spawn_popup(_vfx_layer, t.position + Vector2(0, -112), pop_txt, col.lightened(0.22), 23, true)
 
 func _refresh_portal_preview() -> void:
 	if _state.wave_active or _state.current_wave >= _state.level_waves_total:
@@ -1114,7 +1168,7 @@ func _update_hover_and_drag_preview() -> void:
 	elif _dock_dragging and not _dock_drag_id.is_empty():
 		var outside_dock := not _hud.is_point_in_dock(get_viewport().get_mouse_position())
 		_drag_ghost.visible = outside_dock
-		var snap := _active_pads[_hovered_pad] if (_hovered_pad >= 0 and not _pad_towers.has(_hovered_pad)) else _mouse_world
+		var snap := _active_pads[_hovered_pad] if _hovered_pad >= 0 else _mouse_world
 		_drag_ghost.position = snap + Vector2(0.0, -46.0)
 	else:
 		_drag_ghost.visible = false
@@ -1155,9 +1209,12 @@ func _input(event: InputEvent) -> void:
 			_dock_dragging = false
 			_drag_ghost.visible = false
 			if was_outside:
-				var drop_pad := _find_pad_near(get_global_mouse_position(), 84.0)
-				if drop_pad >= 0 and not _pad_towers.has(drop_pad):
-					_try_build_tower(drop_pad, tid)
+				var drop_pad := _find_pad_near(get_global_mouse_position(), 88.0)
+				if drop_pad >= 0:
+					if not _pad_towers.has(drop_pad):
+						_try_build_tower(drop_pad, tid)
+					else:
+						_try_dock_merge(drop_pad, tid)
 					_build_tower_id = ""
 					_hud.highlight_build_tower("")
 			return
@@ -1751,35 +1808,58 @@ class _PlacementPreview extends Node2D:
 					if force_swap and show_move_swap:
 						if gs.wave_active:
 							if i == p_idx:
-								merge_highlights.append({"pos": pads[i], "col": Color(1.0, 0.34, 0.28), "label": Loc.t("DALGA AKTİF • KİLİTLİ", "WAVE ACTIVE • LOCKED")})
+								merge_highlights.append({"pos": pads[i], "col": Color(1.0, 0.34, 0.28), "label": Loc.t("DALGA AKTİF • KİLİTLİ", "WAVE ACTIVE • LOCKED"), "sub": ""})
 								drag_tether_col = Color(1.0, 0.34, 0.28)
 						else:
-							merge_highlights.append({"pos": pads[i], "col": Color(0.62, 0.80, 1.0), "label": Loc.t("YER DEĞİŞTİR", "SWAP") if i == p_idx else ""})
+							merge_highlights.append({"pos": pads[i], "col": Color(0.62, 0.80, 1.0), "label": Loc.t("⇄ YER DEĞİŞTİR [Shift]", "⇄ SWAP [Shift]") if i == p_idx else "", "sub": ""})
 					else:
 						var minfo := merge_src.get_merge_info(dst)
 						if minfo["valid"]:
 							var mcost: int = int(minfo.get("cost", 0))
 							var affordable := gs.gold >= mcost
 							var mcol: Color = minfo["color"] if affordable else Color(1.0, 0.34, 0.28)
-							# Only show floating preview badge on the currently hovered target pad (clean battlefield!)
 							var show_lbl: String = minfo["label"] if (i == p_idx or not show_move_swap) else ""
-							merge_highlights.append({"pos": pads[i], "col": mcol, "label": show_lbl})
+							var show_sub: String = str(minfo.get("stat_preview", "")) if i == p_idx else ""
+							merge_highlights.append({"pos": pads[i], "col": mcol, "label": show_lbl, "sub": show_sub})
 							if i == p_idx and show_move_swap:
 								drag_tether_col = mcol
+						elif i == p_idx and show_move_swap:
+							var reason: String = str(minfo.get("reason", Loc.t("BİRLEŞTİRİLEMEZ", "CANNOT MERGE")))
+							merge_highlights.append({"pos": pads[i], "col": Color(1.0, 0.34, 0.28), "label": "✖ " + reason, "sub": Loc.t("Yer değiştirmek için Shift + Sürükle", "Hold Shift + Drag to Swap")})
+							drag_tether_col = Color(1.0, 0.34, 0.28)
 				elif show_move_swap:
 					if gs.wave_active:
 						if i == p_idx:
-							merge_highlights.append({"pos": pads[i], "col": Color(1.0, 0.34, 0.28), "label": Loc.t("DALGA AKTİF • TAŞINAMAZ", "WAVE ACTIVE • LOCKED")})
+							merge_highlights.append({"pos": pads[i], "col": Color(1.0, 0.34, 0.28), "label": Loc.t("DALGA AKTİF • TAŞINAMAZ", "WAVE ACTIVE • LOCKED"), "sub": ""})
 							drag_tether_col = Color(1.0, 0.34, 0.28)
 					else:
-						merge_highlights.append({"pos": pads[i], "col": Color(0.40, 0.95, 0.48), "label": Loc.t("TAŞI", "MOVE") if i == p_idx else ""})
+						merge_highlights.append({"pos": pads[i], "col": Color(0.40, 0.95, 0.48), "label": Loc.t("TAŞI", "MOVE") if i == p_idx else "", "sub": ""})
 
 		if not build_id.is_empty():
 			var cfg: Dictionary = GameData.TOWERS[build_id]
+			var base_cost: int = int(cfg["cost"])
 			preview_col = cfg["color"]
 			range_val = float(cfg["range"][0]) * gs.rng_mult
-			can_afford = gs.gold >= int(cfg["cost"])
+			can_afford = gs.gold >= base_cost
 			valid_pad = pad_idx >= 0 and not pad_towers.has(pad_idx)
+			# Direct Dock-to-Tower Merge Preview on ALL occupied pads!
+			for i in pads.size():
+				if pad_towers.has(i) and is_instance_valid(pad_towers[i]):
+					var dst: TowerEntity = pad_towers[i]
+					var minfo := TowerEntity.compute_merge_preview(build_id, 0, "", dst, gs)
+					if minfo["valid"]:
+						var tot_cost := base_cost + int(minfo.get("cost", 0))
+						var aff := gs.gold >= tot_cost
+						var mcol: Color = minfo["color"] if aff else Color(1.0, 0.34, 0.28)
+						var lbl := ""
+						var sub := ""
+						if i == p_idx:
+							lbl = "%s  (%s: -%dg)" % [str(minfo["label"]).split(" (-")[0], Loc.t("Kur+Merge", "Build+Merge"), tot_cost]
+							sub = str(minfo.get("stat_preview", ""))
+						merge_highlights.append({"pos": pads[i], "col": mcol, "label": lbl, "sub": sub})
+					elif i == p_idx:
+						var reason: String = str(minfo.get("reason", Loc.t("BİRLEŞTİRİLEMEZ", "CANNOT MERGE")))
+						merge_highlights.append({"pos": pads[i], "col": Color(1.0, 0.34, 0.28), "label": "✖ " + reason, "sub": ""})
 		elif merge_src != null and is_instance_valid(merge_src) and show_move_swap:
 			preview_col = GameData.TOWERS[merge_src.tower_id]["color"]
 			range_val = merge_src.get_range()
@@ -1806,11 +1886,17 @@ class _PlacementPreview extends Node2D:
 			draw_arc(Vector2.ZERO, 66.0, 0.0, TAU, 40, Color(c.r, c.g, c.b, 0.95), 4.5, true)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			if not lbl.is_empty():
+				var sub: String = str(h.get("sub", ""))
 				var sz := font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_CENTER, -1, 16)
-				var bg_r := Rect2(p.x - sz.x * 0.5 - 8, p.y - 82, sz.x + 16, 26)
-				draw_rect(bg_r, Color(0.06, 0.06, 0.09, 0.92))
-				draw_rect(bg_r, c, false, 2.0)
-				draw_string(font, Vector2(p.x - sz.x * 0.5, p.y - 63), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, c)
+				var ssz := font.get_string_size(sub, HORIZONTAL_ALIGNMENT_CENTER, -1, 13) if not sub.is_empty() else Vector2.ZERO
+				var box_w := maxf(sz.x, ssz.x) + 22.0
+				var box_h := 48.0 if not sub.is_empty() else 28.0
+				var bg_r := Rect2(p.x - box_w * 0.5, p.y - 78.0 - box_h, box_w, box_h)
+				draw_rect(bg_r, Color(0.06, 0.06, 0.09, 0.95))
+				draw_rect(bg_r, c, false, 2.2)
+				draw_string(font, Vector2(p.x - sz.x * 0.5, bg_r.position.y + 20.0), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, c)
+				if not sub.is_empty():
+					draw_string(font, Vector2(p.x - ssz.x * 0.5, bg_r.position.y + 40.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.92, 0.94, 0.86))
 
 		if not build_id.is_empty():
 			var cpos := pads[pad_idx] if valid_pad else mouse_pos

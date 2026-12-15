@@ -119,17 +119,20 @@ func _refresh_visuals() -> void:
 	var tex: Texture2D = _get_tex(sprites[mini(level, sprites.size() - 1)])
 	_base_sprite.texture = tex
 
-	var target_h: float = float(cfg["target_height"]) * (1.0 + float(level) * 0.075)
+	var tier_scales := [0.94, 1.05, 1.16, 1.26]
+	var target_h: float = float(cfg["target_height"]) * tier_scales[clampi(level, 0, 3)]
 	var sc := target_h / maxf(1.0, float(tex.get_height()))
 	_base_scale = Vector2(sc, sc)
 	_base_sprite.scale = _base_scale
-	_base_rest_pos = Vector2(0.0, -target_h * 0.34)
+	_base_rest_pos = Vector2(0.0, -target_h * 0.35)
 	_base_sprite.position = _base_rest_pos
 	if is_legendary_tier():
-		_base_modulate = Color(1.12, 1.06, 0.92)
+		_base_modulate = Color(1.16, 1.10, 0.92)
 	elif is_infused():
 		var ic: Color = GameData.INFUSIONS[infused_id]["color"]
-		_base_modulate = Color.WHITE.lerp(ic, 0.24)
+		_base_modulate = Color.WHITE.lerp(ic, 0.28)
+	elif level >= 1:
+		_base_modulate = Color(1.05, 1.04, 1.02)
 	else:
 		_base_modulate = Color.WHITE
 	_base_sprite.modulate = _base_modulate
@@ -268,76 +271,98 @@ func upgrade() -> void:
 	_audio.play("upgrade", -4.0, 0.04)
 	VfxBurst.spawn_ring(_vfx_parent, position, 82.0, Color(1.0, 0.88, 0.32, 0.9), 0.38, 4.0)
 
-func _resolve_donor_element() -> String:
-	if GameData.INFUSIONS.has(tower_id):
-		return tower_id
-	var cfg: Dictionary = GameData.TOWERS[tower_id]
+static func resolve_element_for(tid: String, inf_id: String = "") -> String:
+	if GameData.INFUSIONS.has(tid):
+		return tid
+	var cfg: Dictionary = GameData.TOWERS.get(tid, {})
 	if cfg.has("recipe"):
 		var rec: Array = cfg["recipe"]
 		if not rec.is_empty() and GameData.INFUSIONS.has(rec[0]):
 			return str(rec[0])
+	if GameData.INFUSIONS.has(inf_id):
+		return inf_id
 	return "rune_tower"
+
+static func compute_merge_preview(src_id: String, src_lvl: int, src_inf: String, dst: TowerEntity, gs: GameState = null) -> Dictionary:
+	# Single source of truth for BOTH Pad-to-Pad merge AND Direct Dock-to-Tower merge!
+	if dst == null or not is_instance_valid(dst):
+		return {"valid": false, "reason": ""}
+
+	var dst_dmg_now := int(round(dst.get_damage()))
+	var dst_rng_now := int(round(dst.get_range()))
+	var dmg_mult := (gs.dmg_mult + gs.syn_dmg_bonus) if gs != null else 1.0
+	var rng_mult := (gs.rng_mult + gs.syn_rng_bonus) if gs != null else 1.0
+	var hyb_mult := gs.hybrid_dmg_mult if gs != null else 1.0
+
+	# 1. SAME TOWER TYPE: STRICT Same-Level Tier Merge (Sv.1+1->2, Sv.2+2->3, Sv.3+3->4 Efsanevi!)
+	if src_id == dst.tower_id:
+		if dst.level >= 3:
+			return {"valid": false, "reason": Loc.t("MAKS SV.4 EFSANEVİ", "MAX LV.4 LEGENDARY")}
+		if src_lvl != dst.level:
+			var need := dst.level + 1
+			return {"valid": false, "reason": Loc.t("AYNI SEVİYE GEREKLİ (Sv.%d + Sv.%d)", "SAME LEVEL NEEDED (Lv.%d + Lv.%d)") % [need, need]}
+		var nxt := dst.level + 1
+		var forge_cost := 55 if nxt == 3 else (35 if nxt == 2 else 20)
+		var keep_inf := dst.infused_id if not dst.infused_id.is_empty() else src_inf
+		var cfg: Dictionary = GameData.TOWERS[dst.tower_id]
+		var inf_dmg := (1.0 + float(GameData.INFUSIONS[keep_inf].get("dmg_bonus", 0.0))) if (not keep_inf.is_empty() and GameData.INFUSIONS.has(keep_inf)) else 1.0
+		var inf_rng := float(GameData.INFUSIONS[keep_inf].get("rng_bonus", 0.0)) if (not keep_inf.is_empty() and GameData.INFUSIONS.has(keep_inf)) else 0.0
+		var next_dmg := int(round(float(cfg["damage"][nxt]) * dmg_mult * (hyb_mult if (nxt >= 3 or dst.is_hybrid()) else 1.0) * inf_dmg))
+		var next_rng := int(round(float(cfg["range"][nxt]) * (rng_mult + inf_rng)))
+		var lbl := (Loc.t("★ SV.4 EFSANEVİ! (-%dg)", "★ LV.4 LEGENDARY! (-%dg)") % forge_cost) if nxt == 3 else (Loc.t("▲ SV.%d EVRİM (-%dg)", "▲ LV.%d EVOLVE (-%dg)") % [nxt + 1, forge_cost])
+		var stat_line := ("%s %d→%d  •  %s %d→%d" % [Loc.t("Hasar", "Dmg"), dst_dmg_now, next_dmg, Loc.t("Menzil", "Rng"), dst_rng_now, next_rng]) if next_dmg > 0 else (Loc.t("Aura Güçlenir  •  Menzil %d→%d", "Aura Boost  •  Rng %d→%d") % [dst_rng_now, next_rng])
+		return {
+			"valid": true, "kind": "tier", "result_id": dst.tower_id, "result_level": nxt,
+			"infusion_id": keep_inf, "cost": forge_cost, "label": lbl, "stat_preview": stat_line,
+			"color": Color(1.0, 0.86, 0.22),
+		}
+
+	# 2. 8 SIGNATURE HYBRID RECIPES (45g Forge Cost — NEVER downgrades, matching levels even bonus +1 tier!)
+	var hid := GameData.find_hybrid_recipe(src_id, dst.tower_id)
+	if not hid.is_empty():
+		var hcfg: Dictionary = GameData.TOWERS[hid]
+		var hname: String = Loc.tr_str(str(hcfg["name"]))
+		var bonus := 1 if (src_lvl == dst.level and dst.level < 3) else 0
+		var res_lvl := mini(3, maxi(src_lvl, dst.level) + bonus)
+		var next_dmg := int(round(float(hcfg["damage"][res_lvl]) * dmg_mult * hyb_mult))
+		var next_rng := int(round(float(hcfg["range"][res_lvl]) * rng_mult))
+		var stat_line := "%s %d→%d  •  %s %d→%d  •  %s" % [Loc.t("Hasar", "Dmg"), dst_dmg_now, next_dmg, Loc.t("Menzil", "Rng"), dst_rng_now, next_rng, Loc.t("Özel Hibrit!", "Signature Hybrid!")]
+		return {
+			"valid": true, "kind": "hybrid", "result_id": hid, "result_level": res_lvl,
+			"infusion_id": "", "cost": 45,
+			"label": "★ %s: %s Sv.%d (-45g)" % [Loc.t("HİBRİT", "HYBRID"), hname, res_lvl + 1],
+			"stat_preview": stat_line,
+			"color": Color(0.42, 0.94, 1.0),
+		}
+
+	# 3. ELEMENTAL FUSION (30g Forge Cost — STRICTLY PROTECTS existing element, never silently overwrites!)
+	if not dst.infused_id.is_empty():
+		return {"valid": false, "reason": Loc.t("ZATEN FÜZYONLU (Elementi Korunur)", "ALREADY FUSED (Element Kept)")}
+	var donor_elem := resolve_element_for(src_id, src_inf)
+	if donor_elem == dst.tower_id:
+		return {"valid": false, "reason": Loc.t("AYNI ELEMENT", "SAME ELEMENT")}
+	var res_lvl := maxi(src_lvl, dst.level)
+	var inf_cfg: Dictionary = GameData.INFUSIONS[donor_elem]
+	var dst_cfg: Dictionary = GameData.TOWERS[dst.tower_id]
+	var other_name: String = Loc.tr_str(str(dst_cfg["name"]))
+	var base_d := float(dst_cfg["damage"][res_lvl])
+	if base_d <= 0.0:
+		base_d = 34.0 + float(res_lvl) * 24.0
+	var next_dmg := int(round(base_d * dmg_mult * (hyb_mult if (res_lvl >= 3 or dst.is_hybrid()) else 1.0) * (1.0 + float(inf_cfg.get("dmg_bonus", 0.0)))))
+	var eff_short: String = str(inf_cfg.get("effect_short", "+Element"))
+	var lvl_tag := (" Sv.%d" % (res_lvl + 1)) if res_lvl > dst.level else ""
+	return {
+		"valid": true, "kind": "infusion", "result_id": dst.tower_id, "result_level": res_lvl,
+		"infusion_id": donor_elem, "cost": 30,
+		"label": "✦ %s: %s %s%s (-30g)" % [Loc.t("FÜZYON", "FUSION"), inf_cfg["prefix"], other_name, lvl_tag],
+		"stat_preview": "%s %d→%d  •  %s" % [Loc.t("Hasar", "Dmg"), dst_dmg_now, next_dmg, eff_short],
+		"color": inf_cfg["color"],
+	}
 
 func get_merge_info(other: TowerEntity) -> Dictionary:
 	if other == null or other == self:
-		return {"valid": false}
-
-	# 1. Same tower type: Tier Merge (with Forge Gold Cost!)
-	if tower_id == other.tower_id:
-		var top_lvl := maxi(level, other.level)
-		if top_lvl < 3:
-			var nxt := top_lvl + 1
-			var forge_cost := 80 if nxt == 3 else (50 if nxt == 2 else 30)
-			var lbl := ("SVY 4 EFSANEVİ! (-%dg)" % forge_cost) if nxt == 3 else ("SVY %d MERGE (-%dg)" % [nxt + 1, forge_cost])
-			var keep_inf := other.infused_id if not other.infused_id.is_empty() else infused_id
-			return {
-				"valid": true, "kind": "tier", "result_id": tower_id, "result_level": nxt,
-				"infusion_id": keep_inf, "cost": forge_cost, "label": lbl, "color": Color(1.0, 0.86, 0.22),
-			}
-		return {"valid": false}
-
-	# 2. Dedicated 8 Signature Hybrid Recipes (65g Forge Cost — NEVER downgrades level!)
-	var hid := GameData.find_hybrid_recipe(tower_id, other.tower_id)
-	if not hid.is_empty():
-		var hname: String = GameData.TOWERS[hid]["name"]
-		var res_lvl := mini(3, maxi(level, other.level))
-		return {
-			"valid": true, "kind": "hybrid", "result_id": hid, "result_level": res_lvl,
-			"infusion_id": "", "cost": 65, "label": "HİBRİT: %s (-65g)" % hname, "color": Color(0.42, 0.94, 1.0),
-		}
-
-	# 3. UNIVERSAL ELEMENTAL FUSION (45g Forge Cost — STRICTLY forbids no-op / wasted merges!)
-	var donor_elem := _resolve_donor_element()
-	if donor_elem == other.tower_id and GameData.INFUSIONS.has(infused_id):
-		donor_elem = infused_id
-	var top_lvl := maxi(level, other.level)
-	var res_lvl := top_lvl
-	if other.infused_id.is_empty():
-		# Fresh infusion onto an uninfused tower (always grants a brand-new element!)
-		res_lvl = top_lvl
-	else:
-		# Target is already infused: ONLY valid if it strictly advances tier (up to Lv.4)!
-		if top_lvl >= 3:
-			return {"valid": false}
-		res_lvl = top_lvl + 1
-
-	# Final mathematical guard: NEVER allow a merge that leaves level AND infusion unchanged!
-	if res_lvl <= other.level and donor_elem == other.infused_id:
-		return {"valid": false}
-
-	var inf_cfg: Dictionary = GameData.INFUSIONS[donor_elem]
-	var other_name: String = GameData.TOWERS[other.tower_id]["name"]
-	var lvl_tag := (" Sv.%d" % (res_lvl + 1)) if res_lvl > other.level else ""
-	return {
-		"valid": true,
-		"kind": "infusion",
-		"result_id": other.tower_id,
-		"result_level": res_lvl,
-		"infusion_id": donor_elem,
-		"cost": 45,
-		"label": "FÜZYON: %s %s%s (-45g)" % [inf_cfg["prefix"], other_name, lvl_tag],
-		"color": inf_cfg["color"],
-	}
+		return {"valid": false, "reason": ""}
+	return TowerEntity.compute_merge_preview(tower_id, level, infused_id, other, _game_state)
 
 func apply_merge_result(new_id: String, new_level: int, donor_invested: int, new_infusion: String = "") -> void:
 	tower_id = new_id
@@ -571,22 +596,58 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, r, Color(col.r, col.g, col.b, 0.11))
 		draw_arc(Vector2.ZERO, r, 0.0, TAU, 64, Color(col.r, col.g, col.b, 0.78), 3.0, true)
 
-	if is_legendary_tier():
-		var pulse := 0.75 + 0.25 * sin(_pulse_t * 5.0)
-		draw_set_transform(Vector2(0, 6), 0.0, Vector2(1.0, 0.62))
-		draw_arc(Vector2.ZERO, 62.0, 0.0, TAU, 42, Color(1.0, 0.86, 0.20, 0.95 * pulse), 5.0, true)
-		draw_arc(Vector2.ZERO, 68.0, 0.0, TAU, 42, Color(1.0, 0.96, 0.68, 0.55 * pulse), 2.5, true)
+	# Visual Tier Evolution Pedestals & Auras (Unmistakable Sv.2 / Sv.3 / Sv.4 Efsanevi + Fusion + Hybrid!)
+	if level >= 1 and not is_legendary_tier():
+		# Sv.2 Forged Iron/Bronze ring; Sv.3 Dual Gilded Runic Pedestal
+		var ring_r := 56.0 if level == 2 else 50.0
+		var ring_c := Color(0.95, 0.78, 0.34, 0.85) if level == 2 else Color(0.78, 0.72, 0.62, 0.75)
+		draw_set_transform(Vector2(0, 6), 0.0, Vector2(1.0, 0.60))
+		draw_arc(Vector2.ZERO, ring_r, 0.0, TAU, 36, ring_c, 3.6 if level == 2 else 2.6, true)
+		if level == 2:
+			draw_arc(Vector2.ZERO, ring_r + 6.0, _pulse_t * 0.8, _pulse_t * 0.8 + PI * 1.4, 24, Color(col.r, col.g, col.b, 0.65), 2.2, true)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	if is_legendary_tier():
+		var pulse := 0.78 + 0.22 * sin(_pulse_t * 5.0)
+		draw_set_transform(Vector2(0, 6), 0.0, Vector2(1.0, 0.60))
+		draw_circle(Vector2.ZERO, 66.0, Color(1.0, 0.82, 0.18, 0.14 * pulse))
+		draw_arc(Vector2.ZERO, 64.0, 0.0, TAU, 44, Color(1.0, 0.86, 0.20, 0.96 * pulse), 5.2, true)
+		draw_arc(Vector2.ZERO, 72.0, _pulse_t * 1.1, _pulse_t * 1.1 + PI * 1.5, 36, Color(1.0, 0.96, 0.68, 0.72 * pulse), 2.8, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# Floating Golden Legendary Crown above the roof + 3 Orbiting Golden Orbs!
+		var crown_y := -132.0 + sin(_pulse_t * 3.4) * 4.5
+		var crown_pts := PackedVector2Array([
+			Vector2(-15, crown_y + 8), Vector2(-18, crown_y - 6), Vector2(-7, crown_y + 1),
+			Vector2(0, crown_y - 12), Vector2(7, crown_y + 1), Vector2(18, crown_y - 6), Vector2(15, crown_y + 8),
+		])
+		draw_colored_polygon(crown_pts, Color(1.0, 0.84, 0.20, 0.96))
+		draw_polyline(crown_pts, Color(0.36, 0.20, 0.04, 0.95), 2.0, true)
+		draw_circle(Vector2(0, crown_y - 12), 3.4, Color(1.0, 0.98, 0.80))
+		for oi in 3:
+			var oang := _pulse_t * 2.4 + float(oi) * TAU / 3.0
+			var op := Vector2(cos(oang) * 52.0, -58.0 + sin(oang) * 18.0)
+			draw_circle(op, 6.2, Color(1.0, 0.82, 0.20, 0.36))
+			draw_circle(op, 3.6, Color(1.0, 0.96, 0.72, 0.95))
 	elif is_hybrid():
 		var pulse := 0.7 + 0.3 * sin(_pulse_t * 3.5)
-		draw_set_transform(Vector2(0, 6), 0.0, Vector2(1.0, 0.62))
-		draw_arc(Vector2.ZERO, 58.0, 0.0, TAU, 38, Color(col.r, col.g, col.b, 0.82 * pulse), 3.5, true)
+		draw_set_transform(Vector2(0, 6), 0.0, Vector2(1.0, 0.60))
+		draw_circle(Vector2.ZERO, 58.0, Color(col.r, col.g, col.b, 0.12 * pulse))
+		draw_arc(Vector2.ZERO, 60.0, 0.0, TAU, 40, Color(col.r, col.g, col.b, 0.88 * pulse), 4.0, true)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	elif is_infused():
-		var pulse := 0.72 + 0.28 * sin(_pulse_t * 4.2)
-		draw_set_transform(Vector2(0, 6), 0.0, Vector2(1.0, 0.62))
-		draw_arc(Vector2.ZERO, 56.0, 0.0, TAU, 36, Color(col.r, col.g, col.b, 0.86 * pulse), 4.0, true)
+
+	if is_infused():
+		# Elemental Fusion: Orbiting 3D-Projected Colored Elemental Crystal Shards + Aura Ring!
+		var inf_c: Color = GameData.INFUSIONS[infused_id]["color"]
+		var pulse := 0.74 + 0.26 * sin(_pulse_t * 4.4)
+		draw_set_transform(Vector2(0, 6), 0.0, Vector2(1.0, 0.60))
+		draw_arc(Vector2.ZERO, 58.0, 0.0, TAU, 36, Color(inf_c.r, inf_c.g, inf_c.b, 0.90 * pulse), 4.2, true)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		for ci in 3:
+			var cang := -_pulse_t * 2.8 + float(ci) * TAU / 3.0
+			var cp := Vector2(cos(cang) * 46.0, -48.0 + sin(cang) * 16.0)
+			var d_pts := PackedVector2Array([cp + Vector2(0, -8), cp + Vector2(6, 0), cp + Vector2(0, 8), cp + Vector2(-6, 0)])
+			draw_colored_polygon(d_pts, inf_c.lightened(0.22))
+			draw_polyline(d_pts, Color(1.0, 1.0, 1.0, 0.85), 1.5, true)
 
 	if is_aura_provider():
 		var pulse := 0.55 + 0.35 * sin(_pulse_t * 4.0)

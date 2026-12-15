@@ -106,19 +106,37 @@ func _run_suite() -> void:
 	_check(not game._pad_towers.has(0) and game._pad_towers.has(1), "Same-type merge consumed donor pad 0 into pad 1")
 	_check(game._pad_towers[1].level == 1, "Same-type merge raised stone to Lv.2 (idx 1)")
 
-	# Hybrid merge preserves Lv.4 (never downgrades!)
+	# Strict same-level guard: Lv.1 stone onto Lv.2 stone MUST be rejected (no silent swap!)
+	game._try_build_tower(0, "stone_outpost")
+	await process_frame
+	var mismatch_info: Dictionary = game._pad_towers[0].get_merge_info(game._pad_towers[1])
+	_check(not bool(mismatch_info["valid"]) and not str(mismatch_info.get("reason", "")).is_empty(), "Strict same-level guard rejects Lv.1 + Lv.2 with reason (%s)" % str(mismatch_info.get("reason", "")))
+	game._execute_pad_drop(0, 1)
+	await process_frame
+	_check(game._pad_towers[0].level == 0 and game._pad_towers[1].level == 1, "Rejected merge snapped back instead of silently swapping!")
+
+	# Direct Dock-to-Tower One-Step Merge + Evolved Lv.3 Sprite Switch!
+	game._try_dock_merge(0, "stone_outpost")
+	await process_frame
+	_check(game._pad_towers[0].level == 1, "Direct Dock-to-Tower merge evolved pad 0 from Lv.1 to Lv.2 in one step!")
+	game._execute_pad_drop(0, 1) # Lv.2 + Lv.2 -> Lv.3 (switches to evolved stone_outpost_lv3.png!)
+	await process_frame
+	_check(game._pad_towers[1].level == 2 and game._pad_towers[1]._base_sprite.texture.resource_path.ends_with("stone_outpost_lv3.png"), "Lv.2 + Lv.2 evolved to Lv.3 with NEW stone_outpost_lv3.png sprite!")
+
+	# Hybrid merge preserves Lv.4 (never downgrades!) + provides Before->After stat_preview!
 	var t_ice: TowerEntity = game._pad_towers[2]
 	var t_lt: TowerEntity = game._pad_towers[3]
 	t_ice.level = 3 # Lv.4
 	var hinfo: Dictionary = t_ice.get_merge_info(t_lt)
 	_check(bool(hinfo["valid"]) and str(hinfo["result_id"]) == "frost_storm", "Ice + Lightning forms Frost Storm hybrid")
+	_check(not str(hinfo.get("stat_preview", "")).is_empty(), "Merge preview provides live Before->After stat comparison")
 	_check(int(hinfo["result_level"]) == 3, "Hybrid merge preserves Lv.4 (result_level == 3, got %d)" % int(hinfo["result_level"]))
 	game._execute_pad_drop(2, 3)
 	await process_frame
 	var t_hyb: TowerEntity = game._pad_towers[3]
 	_check(t_hyb.tower_id == "frost_storm" and t_hyb.level == 3, "Frost Storm applied at Lv.4 cleanly")
 
-	# No-op merge guard: Infuse Frost Storm Lv.4 with Fire -> valid; then try another Fire -> MUST BE INVALID (no tower eaten!)
+	# Element Protection Guard: Infuse Frost Storm Lv.4 with Fire -> valid; then try Acid -> REJECTED (Fire element protected, no swap!)
 	game._try_build_tower(4, "fire_tower")
 	await process_frame
 	var t_f1: TowerEntity = game._pad_towers[4]
@@ -127,16 +145,15 @@ func _run_suite() -> void:
 	await process_frame
 	_check(t_hyb.infused_id == "fire_tower" and t_hyb.level == 3, "Frost Storm Lv.4 now infused with fire_tower")
 
-	# Now drop ANOTHER Fire Lv.1 onto already-maxed Fire-infused Lv.4 Frost Storm:
-	game._try_build_tower(4, "fire_tower")
+	game._try_build_tower(4, "acid_tower")
 	await process_frame
-	var t_f2: TowerEntity = game._pad_towers[4]
-	var noop_info: Dictionary = t_f2.get_merge_info(t_hyb)
-	_check(not bool(noop_info["valid"]), "No-op merge onto maxed same-infused Lv.4 tower is REJECTED")
+	var t_a2: TowerEntity = game._pad_towers[4]
+	var prot_info: Dictionary = t_a2.get_merge_info(t_hyb)
+	_check(not bool(prot_info["valid"]), "Element protection rejects overwriting existing Fire infusion with Acid")
 	var pre_noop_count: int = game._pad_towers.size()
 	game._execute_pad_drop(4, 3)
 	await process_frame
-	_check(game._pad_towers.size() == pre_noop_count, "Rejected no-op drop swapped instead of eating a tower!")
+	_check(game._pad_towers.size() == pre_noop_count and game._pad_towers[3] == t_hyb and t_hyb.infused_id == "fire_tower", "Rejected fusion preserved Fire element & did NOT silently swap!")
 
 	# ------------------------------------------------------------------
 	# 4. Category B Enemy Mechanics (Resist, Split, Stealth+Reveal, Berserk, Hex)

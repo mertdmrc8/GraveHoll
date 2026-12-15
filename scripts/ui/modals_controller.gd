@@ -496,9 +496,9 @@ func _build_help_modal() -> void:
 
 	var sections := [
 		{
-			"title": "1. SÜRÜKLE-BIRAK & EVRENSEL BİRLEŞTİRME (MERGE)",
+			"title": "1. SÜRÜKLE-BIRAK & EVRİMSEL BİRLEŞTİRME (MERGE)",
 			"col": Color(0.45, 0.94, 1.0),
-			"body": "• DALGA KİLİDİ: Dalga aktifken kule kurulamaz, taşınamaz, birleştirilemez veya değiştirilemez — tüm savunmanı 28sn hazırlık aşamasında kur!\n• AYNI KULEYE SÜRÜKLE: Üst Seviye Dövme (30g / 50g / 80g → SVY 4 EFSANEVİ!).\n• 8 ÖZEL HİBRİT ÇİFTİ (65g): Uyumlu iki kuleyi sürükle → Eşsiz Hibrit Kule doğar ve [M] Tarif Kitabında kalıcı açılır!\n• EVRENSEL ELEMENTAL FÜZYON (45g): Farklı kuleler elementini aktarır (Sv.4 dolu kuleler boşa kule yutmaz!).\n• SHIFT + SÜRÜKLE: Dalgalar arasında iki kulenin yerini değiştir."
+			"body": "• ALT ÇUBUKTAN DİREKT MERGE: Alt bardan kuleyi doğrudan mevcut kulenin üstüne sürükleyerek tek hamlede birleştir!\n• AYNI SEVİYE + AYNI KULE (20g/35g/55g): Sv.1+1→Sv.2 • Sv.2+2→Sv.3 (Yeni Evrim!) • Sv.3+3→SV.4 EFSANEVİ!\n• 8 ÖZEL HİBRİT (45g): Uyumlu iki kuleyi birleştir → Eşsiz Hibrit doğar, eşit seviyede +1 kademe atlar!\n• ELEMENTAL FÜZYON (30g): Farklı kule elementini aktarır (mevcut elementi asla silmez, net güç katar!).\n• SHIFT + SÜRÜKLE: İki kulenin yerini değiştirir (normal sürüklemede birleşemeyen kulede uyarı verir)."
 		},
 		{
 			"title": "2. KONTROLLER, TUZAKLAR & KAMERA",

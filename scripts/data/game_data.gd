@@ -483,15 +483,15 @@ const TOWER_ORDER: Array[String] = [
 # Universal Infusion traits: when ANY two different base towers merge without a
 # dedicated signature hybrid, the donor tower infuses its elemental trait into target!
 const INFUSIONS: Dictionary = {
-	"stone_outpost":   {"prefix": "Seri",      "color": Color(0.84, 0.82, 0.76), "spd_bonus": 0.35, "dmg_bonus": 0.25},
-	"fire_tower":      {"prefix": "Alevli",    "color": Color(1.00, 0.46, 0.16), "dmg_bonus": 0.32, "adds_burn": true},
-	"catapult_tower":  {"prefix": "Kuşatma",   "color": Color(0.92, 0.68, 0.36), "dmg_bonus": 0.45, "rng_bonus": 0.22, "adds_splash": 75.0},
-	"ice_tower":       {"prefix": "Buzul",     "color": Color(0.42, 0.90, 1.00), "dmg_bonus": 0.22, "adds_slow": true},
-	"lightning_tower": {"prefix": "Yıldırımlı","color": Color(0.58, 0.76, 1.00), "dmg_bonus": 0.28, "adds_chain": true},
-	"ballista_tower":  {"prefix": "Delici",    "color": Color(0.96, 0.80, 0.42), "dmg_bonus": 0.38, "rng_bonus": 0.18, "adds_pierce": true},
-	"seismic_tower":   {"prefix": "Sarsıcı",   "color": Color(0.88, 0.62, 0.38), "dmg_bonus": 0.30, "adds_stun": true},
-	"acid_tower":      {"prefix": "Asitli",    "color": Color(0.48, 1.00, 0.28), "dmg_bonus": 0.26, "adds_acid": true},
-	"rune_tower":      {"prefix": "Rünlü",     "color": Color(1.00, 0.86, 0.28), "spd_bonus": 0.38, "crit_bonus": 0.18, "dmg_bonus": 0.24},
+	"stone_outpost":   {"prefix": "Seri",      "color": Color(0.84, 0.82, 0.76), "spd_bonus": 0.35, "dmg_bonus": 0.25, "effect_short": "+%35 Hız & +%25 Hasar"},
+	"fire_tower":      {"prefix": "Alevli",    "color": Color(1.00, 0.46, 0.16), "dmg_bonus": 0.32, "adds_burn": true, "effect_short": "+%32 Hasar & Yanma"},
+	"catapult_tower":  {"prefix": "Kuşatma",   "color": Color(0.92, 0.68, 0.36), "dmg_bonus": 0.45, "rng_bonus": 0.22, "adds_splash": 75.0, "effect_short": "+%45 Hasar & Alan"},
+	"ice_tower":       {"prefix": "Buzul",     "color": Color(0.42, 0.90, 1.00), "dmg_bonus": 0.22, "adds_slow": true, "effect_short": "+%22 Hasar & Yavaşlat"},
+	"lightning_tower": {"prefix": "Yıldırımlı","color": Color(0.58, 0.76, 1.00), "dmg_bonus": 0.28, "adds_chain": true, "effect_short": "+%28 Hasar & Zincir"},
+	"ballista_tower":  {"prefix": "Delici",    "color": Color(0.96, 0.80, 0.42), "dmg_bonus": 0.38, "rng_bonus": 0.18, "adds_pierce": true, "effect_short": "+%38 Hasar & Zırh Del"},
+	"seismic_tower":   {"prefix": "Sarsıcı",   "color": Color(0.88, 0.62, 0.38), "dmg_bonus": 0.30, "adds_stun": true, "effect_short": "+%30 Hasar & Sersemlet"},
+	"acid_tower":      {"prefix": "Asitli",    "color": Color(0.48, 1.00, 0.28), "dmg_bonus": 0.26, "adds_acid": true, "effect_short": "+%26 Hasar & Zırh Kır"},
+	"rune_tower":      {"prefix": "Rünlü",     "color": Color(1.00, 0.86, 0.28), "spd_bonus": 0.38, "crit_bonus": 0.18, "dmg_bonus": 0.24, "effect_short": "+%38 Hız & +%18 Kritik"},
 }
 
 const TOWERS: Dictionary = {
@@ -501,7 +501,7 @@ const TOWERS: Dictionary = {
 		"cost": 55, "upgrade_costs": [65, 110],
 		"damage": [17.0, 32.0, 56.0, 102.0], "fire_rate": [1.55, 1.98, 2.48, 3.15], "range": [330.0, 365.0, 405.0, 465.0],
 		"splash": 0.0, "targets_air": true, "armor_pierce": 0.15, "color": Color(0.74, 0.71, 0.65), "sfx": "stone_shot",
-		"sprites": ["res://assets/sprites/towers/stone_outpost.png", "res://assets/sprites/towers/stone_outpost.png", "res://assets/sprites/towers/stone_outpost.png", "res://assets/sprites/towers/stone_outpost.png"],
+		"sprites": ["res://assets/sprites/towers/stone_outpost.png", "res://assets/sprites/towers/stone_outpost.png", "res://assets/sprites/towers/stone_outpost_lv3.png", "res://assets/sprites/towers/stone_outpost_lv3.png"],
 		"proj_sprite": "res://assets/sprites/projectiles/siege_boulder.png", "target_height": 144.0, "proj_speed": 740.0,
 	},
 	"fire_tower": {
@@ -511,7 +511,7 @@ const TOWERS: Dictionary = {
 		"damage": [32.0, 58.0, 98.0, 178.0], "fire_rate": [0.82, 0.98, 1.15, 1.40], "range": [345.0, 380.0, 415.0, 475.0],
 		"splash": 115.0, "burn_dps": [12.0, 22.0, 36.0, 62.0], "burn_dur": 3.6, "targets_air": true, "armor_pierce": 0.25,
 		"color": Color(0.98, 0.45, 0.16), "sfx": "fire_shot",
-		"sprites": ["res://assets/sprites/towers/fire_tower.png", "res://assets/sprites/towers/fire_tower.png", "res://assets/sprites/towers/fire_tower.png", "res://assets/sprites/towers/fire_tower.png"],
+		"sprites": ["res://assets/sprites/towers/fire_tower.png", "res://assets/sprites/towers/fire_tower.png", "res://assets/sprites/towers/fire_tower_lv3.png", "res://assets/sprites/towers/fire_tower_lv3.png"],
 		"proj_sprite": "res://assets/sprites/projectiles/fire_meteor.png", "target_height": 148.0, "proj_speed": 540.0,
 	},
 	"catapult_tower": {
@@ -520,7 +520,7 @@ const TOWERS: Dictionary = {
 		"cost": 100, "upgrade_costs": [110, 175],
 		"damage": [66.0, 118.0, 198.0, 355.0], "fire_rate": [0.48, 0.58, 0.68, 0.85], "range": [495.0, 550.0, 615.0, 700.0],
 		"splash": 135.0, "targets_air": false, "armor_pierce": 0.38, "color": Color(0.84, 0.63, 0.36), "sfx": "boom",
-		"sprites": ["res://assets/sprites/towers/catapult_tower.png", "res://assets/sprites/towers/catapult_tower.png", "res://assets/sprites/towers/catapult_tower.png", "res://assets/sprites/towers/catapult_tower.png"],
+		"sprites": ["res://assets/sprites/towers/catapult_tower.png", "res://assets/sprites/towers/catapult_tower.png", "res://assets/sprites/towers/catapult_tower_lv3.png", "res://assets/sprites/towers/catapult_tower_lv3.png"],
 		"proj_sprite": "res://assets/sprites/projectiles/siege_boulder.png", "target_height": 148.0, "proj_speed": 460.0,
 	},
 	"ice_tower": {
@@ -530,7 +530,7 @@ const TOWERS: Dictionary = {
 		"damage": [18.0, 32.0, 54.0, 98.0], "fire_rate": [1.08, 1.30, 1.54, 1.90], "range": [345.0, 380.0, 420.0, 480.0],
 		"splash": 92.0, "slow_factor": [0.44, 0.56, 0.65, 0.72], "slow_dur": [2.8, 3.4, 4.0, 5.0],
 		"targets_air": true, "armor_pierce": 0.40, "color": Color(0.38, 0.85, 1.0), "sfx": "ice_shot",
-		"sprites": ["res://assets/sprites/towers/ice_tower.png", "res://assets/sprites/towers/ice_tower.png", "res://assets/sprites/towers/ice_tower.png", "res://assets/sprites/towers/ice_tower.png"],
+		"sprites": ["res://assets/sprites/towers/ice_tower.png", "res://assets/sprites/towers/ice_tower.png", "res://assets/sprites/towers/ice_tower_lv3.png", "res://assets/sprites/towers/ice_tower_lv3.png"],
 		"proj_sprite": "res://assets/sprites/projectiles/ice_spear.png", "target_height": 148.0, "proj_speed": 650.0,
 	},
 	"lightning_tower": {
@@ -540,7 +540,7 @@ const TOWERS: Dictionary = {
 		"damage": [22.0, 40.0, 68.0, 124.0], "fire_rate": [0.92, 1.10, 1.30, 1.62], "range": [360.0, 395.0, 440.0, 505.0],
 		"chain_count": [3, 4, 5, 8], "chain_range": 225.0, "targets_air": true, "armor_pierce": 0.60,
 		"color": Color(0.55, 0.68, 1.0), "sfx": "lightning_zap",
-		"sprites": ["res://assets/sprites/towers/lightning_tower.png", "res://assets/sprites/towers/lightning_tower.png", "res://assets/sprites/towers/lightning_tower.png", "res://assets/sprites/towers/lightning_tower.png"],
+		"sprites": ["res://assets/sprites/towers/lightning_tower.png", "res://assets/sprites/towers/lightning_tower.png", "res://assets/sprites/towers/lightning_tower_lv3.png", "res://assets/sprites/towers/lightning_tower_lv3.png"],
 		"target_height": 150.0, "proj_speed": 0.0,
 	},
 	"ballista_tower": {
@@ -550,7 +550,7 @@ const TOWERS: Dictionary = {
 		"damage": [48.0, 86.0, 146.0, 268.0], "fire_rate": [0.88, 1.06, 1.26, 1.56], "range": [455.0, 505.0, 565.0, 645.0],
 		"splash": 0.0, "air_bonus": 1.45, "targets_air": true, "armor_pierce": 1.0,
 		"color": Color(0.88, 0.72, 0.42), "sfx": "ballista_shot",
-		"sprites": ["res://assets/sprites/towers/ballista_tower.png", "res://assets/sprites/towers/ballista_tower.png", "res://assets/sprites/towers/ballista_tower.png", "res://assets/sprites/towers/ballista_tower.png"],
+		"sprites": ["res://assets/sprites/towers/ballista_tower.png", "res://assets/sprites/towers/ballista_tower.png", "res://assets/sprites/towers/ballista_tower_lv3.png", "res://assets/sprites/towers/ballista_tower_lv3.png"],
 		"proj_sprite": "res://assets/sprites/projectiles/ballista_bolt.png", "target_height": 144.0, "proj_speed": 1020.0,
 	},
 	"seismic_tower": {
@@ -560,7 +560,7 @@ const TOWERS: Dictionary = {
 		"damage": [36.0, 66.0, 112.0, 204.0], "fire_rate": [0.55, 0.66, 0.78, 0.96], "range": [295.0, 330.0, 365.0, 420.0],
 		"stun_dur": [0.90, 1.20, 1.50, 2.00], "targets_air": false, "armor_pierce": 0.55,
 		"color": Color(0.76, 0.58, 0.42), "sfx": "seismic_slam",
-		"sprites": ["res://assets/sprites/towers/seismic_tower.png", "res://assets/sprites/towers/seismic_tower.png", "res://assets/sprites/towers/seismic_tower.png", "res://assets/sprites/towers/seismic_tower.png"],
+		"sprites": ["res://assets/sprites/towers/seismic_tower.png", "res://assets/sprites/towers/seismic_tower.png", "res://assets/sprites/towers/seismic_tower_lv3.png", "res://assets/sprites/towers/seismic_tower_lv3.png"],
 		"target_height": 142.0, "proj_speed": 0.0,
 	},
 	"acid_tower": {
@@ -570,7 +570,7 @@ const TOWERS: Dictionary = {
 		"damage": [22.0, 42.0, 70.0, 126.0], "fire_rate": [0.94, 1.12, 1.32, 1.62], "range": [355.0, 390.0, 430.0, 495.0],
 		"splash": 104.0, "acid_vuln": [0.32, 0.48, 0.64, 0.82], "acid_dps": [11.0, 18.0, 28.0, 48.0], "acid_dur": 5.2,
 		"targets_air": true, "armor_pierce": 0.85, "color": Color(0.45, 0.95, 0.28), "sfx": "acid_splash",
-		"sprites": ["res://assets/sprites/towers/acid_tower.png", "res://assets/sprites/towers/acid_tower.png", "res://assets/sprites/towers/acid_tower.png", "res://assets/sprites/towers/acid_tower.png"],
+		"sprites": ["res://assets/sprites/towers/acid_tower.png", "res://assets/sprites/towers/acid_tower.png", "res://assets/sprites/towers/acid_tower_lv3.png", "res://assets/sprites/towers/acid_tower_lv3.png"],
 		"proj_sprite": "res://assets/sprites/projectiles/acid_glob.png", "target_height": 144.0, "proj_speed": 590.0,
 	},
 	"rune_tower": {
@@ -580,7 +580,7 @@ const TOWERS: Dictionary = {
 		"damage": [0.0, 0.0, 0.0, 0.0], "fire_rate": [0.45, 0.55, 0.65, 0.85], "range": [430.0, 485.0, 550.0, 640.0],
 		"aura_speed_bonus": [0.28, 0.44, 0.62, 0.88], "aura_crit_bonus": [0.10, 0.18, 0.28, 0.42],
 		"targets_air": false, "armor_pierce": 0.0, "color": Color(1.0, 0.84, 0.28), "sfx": "rune_pulse",
-		"sprites": ["res://assets/sprites/towers/rune_tower.png", "res://assets/sprites/towers/rune_tower.png", "res://assets/sprites/towers/rune_tower.png", "res://assets/sprites/towers/rune_tower.png"],
+		"sprites": ["res://assets/sprites/towers/rune_tower.png", "res://assets/sprites/towers/rune_tower.png", "res://assets/sprites/towers/rune_tower_lv3.png", "res://assets/sprites/towers/rune_tower_lv3.png"],
 		"proj_sprite": "res://assets/sprites/projectiles/arcane_spear.png", "target_height": 154.0, "proj_speed": 880.0,
 	},
 	# 8 SIGNATURE HYBRIDS (Balanced in unified 0.62..0.78 prestige efficiency band!)

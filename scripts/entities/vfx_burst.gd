@@ -213,10 +213,17 @@ static func spawn_death_collapse(parent: Node, pos: Vector2, tex: Texture2D, sca
 	tw.chain().tween_callback(host.queue_free)
 
 static func spawn_merge_burst(parent: Node, pos: Vector2, col: Color, is_legendary: bool = false) -> void:
-	spawn_ring(parent, pos, 150.0 if is_legendary else 115.0, col, 0.52, 7.0)
-	spawn_ring(parent, pos, 95.0, Color(1.0, 0.96, 0.78, 0.95), 0.36, 4.5)
-	spawn_hit_sparks(parent, pos + Vector2(0, -36), col)
-	spawn_hit_sparks(parent, pos + Vector2(0, -54), Color(1.0, 0.94, 0.50))
+	# Dramatic Ascension Pillar of Light + Twin Shockwaves + Sparks!
+	var pil := _MergePillar.new()
+	pil.position = pos
+	pil.col = col
+	pil.is_legendary = is_legendary
+	pil.z_index = 140
+	parent.add_child(pil)
+	spawn_ring(parent, pos, 185.0 if is_legendary else 135.0, col, 0.56, 8.0)
+	spawn_ring(parent, pos, 115.0, Color(1.0, 0.96, 0.78, 0.96), 0.38, 5.0)
+	spawn_hit_sparks(parent, pos + Vector2(0, -40), col)
+	spawn_hit_sparks(parent, pos + Vector2(0, -76), Color(1.0, 0.94, 0.50))
 
 static func spawn_gold_fountain(parent: Node, pos: Vector2, coin_count: int = 3, is_jackpot: bool = false) -> void:
 	var f := _GoldCoinFountain.new()
@@ -455,3 +462,30 @@ class _GoldCoinFountain extends Node2D:
 				if gl > 0.72:
 					draw_line(p + Vector2(-4.0, 0.0), p + Vector2(4.0, 0.0), Color(1.0, 0.98, 0.80, alpha * 0.85), 1.6, true)
 					draw_line(p + Vector2(0.0, -4.0), p + Vector2(0.0, 4.0), Color(1.0, 0.98, 0.80, alpha * 0.85), 1.6, true)
+
+class _MergePillar extends Node2D:
+	var col: Color = Color(1.0, 0.86, 0.24)
+	var is_legendary: bool = false
+	var _t: float = 0.0
+	const DUR := 0.62
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if _t >= DUR:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		var p := clampf(_t / DUR, 0.0, 1.0)
+		var env := sin(p * PI)
+		var w := (58.0 if is_legendary else 42.0) * (1.0 - p * 0.55)
+		var h := (340.0 if is_legendary else 250.0) * (0.45 + 0.55 * minf(1.0, p * 2.5))
+		draw_rect(Rect2(-w * 0.5, -h, w, h), Color(col.r, col.g, col.b, 0.34 * env))
+		draw_rect(Rect2(-w * 0.22, -h, w * 0.44, h), Color(1.0, 0.98, 0.88, 0.72 * env))
+		# Rising helical energy sparks inside pillar
+		for i in (10 if is_legendary else 6):
+			var sp_y := -fmod(p * 320.0 + float(i) * 34.0, h)
+			var ang := p * 11.0 + float(i) * 1.15
+			var sp_x := cos(ang) * (w * 0.65)
+			draw_circle(Vector2(sp_x, sp_y), 4.2 * env, Color(1.0, 0.96, 0.76, 0.95 * env))
