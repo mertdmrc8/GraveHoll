@@ -789,10 +789,11 @@ func _on_enemy_split(pos: Vector2, wp_idx: int, waypoints: Array[Vector2], child
 
 func _on_tower_hex(pos: Vector2, radius: float, duration: float) -> void:
 	var best_t: TowerEntity = null
-	var best_d := radius
-	for t in _pad_towers.values():
+	var best_d: float = radius
+	for t_raw in _pad_towers.values():
+		var t: TowerEntity = t_raw as TowerEntity
 		if is_instance_valid(t) and t.silence_timer <= 0.1:
-			var d := t.position.distance_to(pos)
+			var d: float = t.position.distance_to(pos)
 			if d < best_d:
 				best_d = d
 				best_t = t

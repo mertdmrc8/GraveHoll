@@ -10,6 +10,17 @@ extends SceneTree
 func _initialize() -> void:
 	var failures: PackedStringArray = []
 
+	# 0. Compile/load ALL .gd scripts under res://scripts/ and res://scenes/main.tscn
+	var scripts := _find_files("res://scripts", "gd")
+	for scp in scripts:
+		var scr := load(scp) as GDScript
+		if scr == null or not scr.can_instantiate():
+			failures.append("Failed to compile/load script: " + scp)
+	var main_scn := load("res://scenes/main.tscn") as PackedScene
+	if main_scn == null:
+		failures.append("Failed to load res://scenes/main.tscn")
+	print("[OK] Compiled %d GDScripts + main.tscn" % scripts.size())
+
 	# 1. Compile all .gdshader files
 	var shaders := _find_files("res://", "gdshader")
 	for sp in shaders:
