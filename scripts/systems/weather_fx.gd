@@ -26,6 +26,7 @@ func set_weather(mode: String, gates: Array[Vector2] = []) -> void:
 		"storm": count = 165
 		"ash": count = 95
 		"snow": count = 145
+		"swamp": count = 88
 	for _i in count:
 		_particles.append(_make_particle(true))
 
@@ -40,7 +41,7 @@ func _make_particle(random_y: bool) -> Dictionary:
 	var h := GameData.WORLD_SIZE.y
 	return {
 		"x": randf_range(0.0, w),
-		"y": randf_range(0.0, h) if random_y else (h + 20.0 if weather_mode == "ash" else -20.0),
+		"y": randf_range(0.0, h) if random_y else (h + 20.0 if (weather_mode == "ash" or weather_mode == "swamp") else -20.0),
 		"vx": randf_range(-35.0, 45.0),
 		"vy": randf_range(40.0, 80.0),
 		"size": randf_range(2.5, 6.2),
@@ -96,6 +97,12 @@ func _process(delta: float) -> void:
 			"dusk":
 				p["x"] += cos(_t * 1.2 + float(p["phase"])) * 24.0 * delta
 				p["y"] += sin(_t * 1.6 + float(p["phase"])) * 18.0 * delta
+			"swamp":
+				p["x"] += (22.0 + sin(_t * 1.5 + float(p["phase"])) * 34.0) * delta
+				p["y"] -= (26.0 + float(p["size"]) * 6.0) * delta
+				if p["y"] < -24.0:
+					p["x"] = randf_range(-40.0, w)
+					p["y"] = h + 18.0
 			_:
 				p["x"] += (48.0 + sin(_t + float(p["phase"])) * 22.0) * delta
 				p["y"] += 30.0 * delta
@@ -126,9 +133,11 @@ func _draw() -> void:
 			draw_rect(Rect2(Vector2.ZERO, GameData.WORLD_SIZE), Color(0.22, 0.07, 0.04, 0.10))
 		"snow":
 			draw_rect(Rect2(Vector2.ZERO, GameData.WORLD_SIZE), Color(0.70, 0.88, 1.0, 0.07))
+		"swamp":
+			draw_rect(Rect2(Vector2.ZERO, GameData.WORLD_SIZE), Color(0.05, 0.16, 0.10, 0.14))
 
-	# Live Enemy Base Gate Aura Glow + Rising Sparks/Frost Mist!
-	var gate_col := Color(1.0, 0.48, 0.14) if weather_mode == "ash" else (Color(0.38, 0.90, 1.0) if weather_mode == "snow" else Color(1.0, 0.68, 0.24))
+	# Live Enemy Base Gate Aura Glow + Rising Sparks/Frost Mist/Cursed Bog Flames!
+	var gate_col := Color(0.28, 0.96, 0.52) if weather_mode == "swamp" else (Color(1.0, 0.48, 0.14) if weather_mode == "ash" else (Color(0.38, 0.90, 1.0) if weather_mode == "snow" else Color(1.0, 0.68, 0.24)))
 	var gp_pulse := 0.72 + 0.28 * sin(_t * 3.6)
 	for gp in gate_positions:
 		draw_circle(gp, 72.0 * gp_pulse, Color(gate_col.r, gate_col.g, gate_col.b, 0.13))
@@ -162,6 +171,12 @@ func _draw() -> void:
 				var pulse := 0.35 + 0.65 * absf(sin(_t * 2.5 + ph))
 				draw_circle(pos, sz * 1.45, Color(1.0, 0.90, 0.36, 0.24 * pulse))
 				draw_circle(pos, sz * 0.58, Color(1.0, 0.96, 0.62, 0.88 * pulse))
+			"swamp":
+				var wp := 0.45 + 0.55 * absf(sin(_t * 2.8 + ph))
+				var is_wisp := fmod(ph, 1.0) > 0.35
+				var wc := Color(0.28, 0.98, 0.58) if is_wisp else Color(0.68, 0.38, 0.96)
+				draw_circle(pos, sz * 2.2, Color(wc.r, wc.g, wc.b, 0.16 * wp))
+				draw_circle(pos, sz * 0.72, Color(0.84, 1.0, 0.88, 0.82 * wp))
 			_:
 				var sh := 0.55 + 0.45 * sin(_t * 2.8 + ph)
 				draw_circle(pos, sz * 1.2, Color(1.0, 0.94, 0.56, 0.18 * sh))

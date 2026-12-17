@@ -18,14 +18,18 @@ var music_volume: float = 0.55
 var _streams: Dictionary = {}
 var _randomizers: Dictionary = {}
 var _music_streams: Dictionary = {}
+var _ambient_streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
+var _ambient_player: AudioStreamPlayer
 var _active_music_idx: int = 0
 var _current_music_key: String = ""
+var _current_ambient_key: String = ""
 var _next_idx: int = 0
 var _duck_tween: Tween = null
 var _xfade_tween: Tween = null
+var _amb_tween: Tween = null
 var _last_play_ms: Dictionary = {}
 
 const POOL_SIZE := 24
@@ -34,7 +38,7 @@ const SFX_LIST := [
 	"stone_shot", "fire_shot", "boom", "ice_shot", "lightning_zap",
 	"ballista_shot", "seismic_slam", "acid_splash", "rune_pulse",
 	"build", "upgrade", "coin", "hit", "wave_horn", "card_pick", "base_hit",
-	"victory_fanfare", "defeat_dirge"
+	"victory_fanfare", "defeat_dirge", "boss_roar", "hybrid_proc", "undead_revive"
 ]
 
 const UI_KEYS := ["build", "upgrade", "coin", "card_pick", "victory_fanfare", "defeat_dirge"]
@@ -52,6 +56,8 @@ const KEY_COOLDOWN_MS: Dictionary = {
 	"hit": 65,
 	"coin": 50,
 	"rune_pulse": 120,
+	"hybrid_proc": 160,
+	"undead_revive": 140,
 }
 
 const MUSIC_LIST := {
@@ -60,8 +66,16 @@ const MUSIC_LIST := {
 	"boss": "res://assets/music/boss_theme.wav",
 }
 
+const AMBIENT_LIST := {
+	"valley": "res://assets/music/ambient_valley.wav",
+	"volcano": "res://assets/music/ambient_volcano.wav",
+	"glacier": "res://assets/music/ambient_glacier.wav",
+	"swamp": "res://assets/music/ambient_swamp.wav",
+}
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group("audio_mgr")
 	_setup_audio_buses()
 
 	for key in SFX_LIST:
@@ -93,6 +107,11 @@ func _ready() -> void:
 		if ResourceLoader.exists(mpath):
 			_music_streams[mkey] = load(mpath)
 
+	for akey in AMBIENT_LIST.keys():
+		var apath: String = AMBIENT_LIST[akey]
+		if ResourceLoader.exists(apath):
+			_ambient_streams[akey] = load(apath)
+
 	for _i in POOL_SIZE:
 		var p := AudioStreamPlayer.new()
 		p.bus = &"SFX"
@@ -110,6 +129,11 @@ func _ready() -> void:
 	_music_b.finished.connect(func(): _on_music_finished(1))
 	add_child(_music_b)
 
+	_ambient_player = AudioStreamPlayer.new()
+	_ambient_player.bus = &"Ambient"
+	_ambient_player.finished.connect(_on_ambient_finished)
+	add_child(_ambient_player)
+
 	_apply_bus_gains()
 
 func _ensure_bus(bus_name: StringName, send_to: StringName) -> int:
@@ -124,6 +148,7 @@ func _ensure_bus(bus_name: StringName, send_to: StringName) -> int:
 func _setup_audio_buses() -> void:
 	_ensure_bus(&"MusicDuck", &"Master")
 	_ensure_bus(&"Music", &"MusicDuck")
+	_ensure_bus(&"Ambient", &"Master")
 	var sfx_idx := _ensure_bus(&"SFX", &"Master")
 	_ensure_bus(&"UI", &"Master")
 
@@ -163,6 +188,7 @@ func _set_bus_slider(bus_name: StringName, slider01: float, scale_mult: float = 
 
 func _apply_bus_gains() -> void:
 	_set_bus_slider(&"Music", music_volume, 0.52)
+	_set_bus_slider(&"Ambient", sfx_volume, 0.22)
 	_set_bus_slider(&"SFX", sfx_volume, 1.0)
 	_set_bus_slider(&"UI", sfx_volume, 1.0)
 
@@ -266,17 +292,48 @@ func play_jingle(won: bool) -> void:
 	duck_music(-18.0, 2.8)
 	play("victory_fanfare" if won else "defeat_dirge", -3.0, 0.0, 1.0)
 
+func play_boss_entrance() -> void:
+	duck_music(-9.0, 1.15)
+	play("boss_roar", -3.5, 0.03, 1.0)
+
+func _on_ambient_finished() -> void:
+	if not muted and sfx_volume > 0.01 and not _current_ambient_key.is_empty() and _ambient_streams.has(_current_ambient_key):
+		_ambient_player.play()
+
+func play_ambient(biome_key: String) -> void:
+	if biome_key == _current_ambient_key and (_ambient_player.playing or biome_key.is_empty()):
+		return
+	_current_ambient_key = biome_key
+	if _amb_tween != null and _amb_tween.is_valid():
+		_amb_tween.kill()
+	if biome_key.is_empty() or not _ambient_streams.has(biome_key) or muted or sfx_volume <= 0.01:
+		if _ambient_player != null and _ambient_player.playing:
+			_ambient_player.stop()
+		return
+	_ambient_player.stream = _ambient_streams[biome_key]
+	_ambient_player.volume_db = -30.0
+	_ambient_player.play()
+	_amb_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_amb_tween.tween_property(_ambient_player, "volume_db", 0.0, 0.95).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
 func toggle_mute() -> bool:
 	muted = not muted
 	_apply_bus_gains()
 	if muted:
 		_music_a.stop()
 		_music_b.stop()
-	elif not _current_music_key.is_empty() and music_volume > 0.01 and _music_streams.has(_current_music_key):
-		var cur_p := _active_music_player()
-		cur_p.stream = _music_streams[_current_music_key]
-		cur_p.volume_db = 0.0
-		cur_p.play()
+		if _ambient_player != null:
+			_ambient_player.stop()
+	else:
+		if not _current_music_key.is_empty() and music_volume > 0.01 and _music_streams.has(_current_music_key):
+			var cur_p := _active_music_player()
+			cur_p.stream = _music_streams[_current_music_key]
+			cur_p.volume_db = 0.0
+			cur_p.play()
+		if not _current_ambient_key.is_empty() and sfx_volume > 0.01 and _ambient_streams.has(_current_ambient_key):
+			_ambient_player.stream = _ambient_streams[_current_ambient_key]
+			_ambient_player.volume_db = 0.0
+			_ambient_player.play()
 	return muted
 
 func _exit_tree() -> void:
@@ -286,6 +343,9 @@ func _exit_tree() -> void:
 	if _xfade_tween != null and _xfade_tween.is_valid():
 		_xfade_tween.kill()
 	_xfade_tween = null
+	if _amb_tween != null and _amb_tween.is_valid():
+		_amb_tween.kill()
+	_amb_tween = null
 	for p in _players:
 		if is_instance_valid(p):
 			p.stop()
@@ -297,6 +357,10 @@ func _exit_tree() -> void:
 	if is_instance_valid(_music_b):
 		_music_b.stop()
 		_music_b.stream = null
+	if is_instance_valid(_ambient_player):
+		_ambient_player.stop()
+		_ambient_player.stream = null
 	_randomizers.clear()
 	_streams.clear()
 	_music_streams.clear()
+	_ambient_streams.clear()

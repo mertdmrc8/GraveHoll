@@ -177,6 +177,31 @@ static func spawn_hit_sparks(parent: Node, pos: Vector2, col: Color = Color(1.0,
 	sp.z_index = 98
 	parent.add_child(sp)
 
+static func spawn_crit_starburst(parent: Node, pos: Vector2) -> void:
+	var st := _CritStarburst.new()
+	st.position = pos
+	st.z_index = 104
+	parent.add_child(st)
+
+static func spawn_death_shatter(parent: Node, pos: Vector2, col: Color, is_boss: bool = false) -> void:
+	var sh := _DeathShatter.new()
+	sh.position = pos
+	sh.col = col
+	sh.count = 20 if is_boss else 9
+	sh.z_index = 94
+	parent.add_child(sh)
+
+static func spawn_acid_bog(parent: Node, pos: Vector2, radius: float, dps: float, vuln: float, dur: float, src_tower = null) -> void:
+	var bog := _AcidBogHazard.new()
+	bog.position = pos
+	bog.radius = radius
+	bog.dps = dps
+	bog.vuln = vuln
+	bog.duration = dur
+	bog.source_tower = src_tower
+	bog.z_index = 11
+	parent.add_child(bog)
+
 static var _dissolve_shader: Shader = null
 static var _popup_pool: Array[Label] = []
 
@@ -489,3 +514,94 @@ class _MergePillar extends Node2D:
 			var ang := p * 11.0 + float(i) * 1.15
 			var sp_x := cos(ang) * (w * 0.65)
 			draw_circle(Vector2(sp_x, sp_y), 4.2 * env, Color(1.0, 0.96, 0.76, 0.95 * env))
+
+class _CritStarburst extends Node2D:
+	var _t: float = 0.0
+	const DUR := 0.24
+	func _process(delta: float) -> void:
+		_t += delta
+		if _t >= DUR:
+			queue_free()
+			return
+		queue_redraw()
+	func _draw() -> void:
+		var p := clampf(_t / DUR, 0.0, 1.0)
+		var env := 1.0 - p
+		var r := lerpf(10.0, 38.0, p)
+		draw_circle(Vector2.ZERO, r * 0.42, Color(1.0, 0.94, 0.55, 0.55 * env))
+		for i in 8:
+			var ang := float(i) * TAU / 8.0 + p * 0.4
+			var ray := r * (1.25 if i % 2 == 0 else 0.75)
+			draw_line(Vector2.ZERO, Vector2(cos(ang), sin(ang)) * ray, Color(1.0, 0.88, 0.22, 0.92 * env), 3.0 * env, true)
+
+class _DeathShatter extends Node2D:
+	var col: Color = Color(1.0, 0.54, 0.14)
+	var count: int = 9
+	var _t: float = 0.0
+	var _parts: Array[Dictionary] = []
+	const DUR := 0.52
+	func _ready() -> void:
+		for _i in count:
+			var ang := randf_range(0.0, TAU)
+			var spd := randf_range(85.0, 235.0)
+			_parts.append({
+				"pos": Vector2(randf_range(-8.0, 8.0), randf_range(-8.0, 8.0)),
+				"vel": Vector2(cos(ang) * spd, sin(ang) * spd - randf_range(55.0, 130.0)),
+				"sz": randf_range(3.2, 6.8),
+			})
+	func _process(delta: float) -> void:
+		_t += delta
+		if _t >= DUR:
+			queue_free()
+			return
+		for pt in _parts:
+			var v: Vector2 = pt["vel"]
+			var p: Vector2 = pt["pos"]
+			v.y += 420.0 * delta
+			p += v * delta
+			pt["vel"] = v
+			pt["pos"] = p
+		queue_redraw()
+	func _draw() -> void:
+		var a := clampf(1.0 - _t / DUR, 0.0, 1.0)
+		for pt in _parts:
+			var p: Vector2 = pt["pos"]
+			var sz: float = float(pt["sz"]) * (0.4 + 0.6 * a)
+			draw_circle(p, sz, Color(col.r, col.g, col.b, 0.88 * a))
+			draw_circle(p, sz * 0.45, Color(1.0, 0.98, 0.86, 0.75 * a))
+
+class _AcidBogHazard extends Node2D:
+	var radius: float = 110.0
+	var dps: float = 42.0
+	var vuln: float = 0.55
+	var duration: float = 4.5
+	var source_tower = null
+	var _t: float = 0.0
+	var _tick: float = 0.0
+	func _process(delta: float) -> void:
+		_t += delta
+		if _t >= duration:
+			queue_free()
+			return
+		_tick += delta
+		if _tick >= 0.45:
+			_tick -= 0.45
+			for node in get_tree().get_nodes_in_group("enemies"):
+				if node is EnemyEntity and not node.is_dead and not node.is_flying:
+					var en: EnemyEntity = node
+					if en.position.distance_to(position) <= radius:
+						en.apply_acid(vuln, dps, 2.2)
+						en.take_damage(dps * 0.45, 0.90, "acid", false, 0.0, source_tower)
+		queue_redraw()
+	func _draw() -> void:
+		var fade := 1.0 if _t < duration - 0.6 else clampf((duration - _t) / 0.6, 0.0, 1.0)
+		var pulse := 0.92 + 0.08 * sin(_t * 6.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.62))
+		draw_circle(Vector2.ZERO, radius * pulse, Color(0.24, 0.86, 0.16, 0.34 * fade))
+		draw_arc(Vector2.ZERO, radius * 0.92 * pulse, 0.0, TAU, 36, Color(0.62, 1.0, 0.34, 0.82 * fade), 3.4, true)
+		for i in 5:
+			var ang := float(i) * TAU / 5.0 + _t * 0.9
+			var br := 6.0 + 4.0 * absf(sin(_t * 4.5 + float(i) * 1.4))
+			var bp := Vector2(cos(ang) * radius * 0.52, sin(ang) * radius * 0.52)
+			draw_circle(bp, br, Color(0.72, 1.0, 0.42, 0.58 * fade))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

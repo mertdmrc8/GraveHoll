@@ -22,6 +22,11 @@ var current_level_name: String = "1-1 Dolambaçlı Vadi"
 var current_wave_set: String = "region1"
 var is_endless: bool = false
 var endless_slot: int = -1
+var active_challenge_id: String = ""
+var challenge_rule_short: String = ""
+var allowed_towers: Array[String] = [] # Empty = all towers allowed
+var max_towers: int = 0 # 0 = unlimited
+var base_tower_dmg_mult: float = 1.0
 var level_waves_total: int = 10
 var level_hp_mult: float = 1.15
 var level_spd_mult: float = 1.05
@@ -93,6 +98,8 @@ func start_level(region_idx: int, level_idx: int) -> Dictionary:
 	current_wave_set = str(lcfg.get("wave_set", "region1"))
 	is_endless = bool(lcfg.get("endless", false))
 	endless_slot = int(lcfg.get("endless_slot", -1))
+	active_challenge_id = str(lcfg.get("challenge_id", ""))
+	challenge_rule_short = str(lcfg.get("rule_short", ""))
 	level_waves_total = int(lcfg.get("waves_count", 10))
 	var dcfg: Dictionary = GameData.DIFFICULTIES[difficulty_id]
 	level_hp_mult = float(lcfg.get("hp_mult", 1.15)) * float(dcfg["hp_mult"])
@@ -128,6 +135,9 @@ func reset_run(start_gold: int = -1) -> void:
 	# Apply Permanent Skill Tree bonuses!
 	dmg_mult = 1.0 + float(sb.get("dmg", 0.0))
 	hybrid_dmg_mult = 1.0 + float(sb.get("hybrid_dmg", 0.0))
+	base_tower_dmg_mult = 1.0
+	allowed_towers.clear()
+	max_towers = 0
 	spd_mult = 1.0 + float(sb.get("spd", 0.0))
 	rng_mult = 1.0 + float(sb.get("rng", 0.0))
 	splash_mult = 1.0
@@ -140,6 +150,18 @@ func reset_run(start_gold: int = -1) -> void:
 	trap_cd_mult = maxf(0.4, 1.0 - float(sb.get("trap_cd", 0.0)))
 	enemy_speed_mult = level_spd_mult
 	trap_cooldowns = {"spikes": 0.0, "lightning": 0.0, "barricade": 0.0}
+
+	# Apply Challenge Mode special rules (v1.3.0)!
+	match active_challenge_id:
+		"elem_only":
+			allowed_towers = ["fire_tower", "ice_tower", "lightning_tower", "acid_tower"]
+		"turbo_blitz":
+			gold_mult += 0.45
+		"economy_crunch":
+			max_towers = 6
+		"hybrid_master":
+			base_tower_dmg_mult = 0.75
+			hybrid_dmg_mult += 0.45
 
 	# Clear synergies
 	active_synergies.clear()
@@ -234,6 +256,11 @@ func update_synergies(towers: Array) -> void:
 	synergies_changed.emit(active_synergies)
 	stats_changed.emit()
 
+func is_tower_allowed(tid: String) -> bool:
+	if allowed_towers.is_empty():
+		return true
+	return tid in allowed_towers
+
 func record_victory_stars() -> int:
 	var ratio := float(lives) / maxf(1.0, float(max_lives))
 	var stars := 3 if ratio >= 0.85 else (2 if ratio >= 0.45 else 1)
@@ -252,6 +279,10 @@ func record_victory_stars() -> int:
 			save_mgr.try_unlock_achievement("region2_win")
 		if current_region_idx == 2:
 			save_mgr.try_unlock_achievement("region3_win")
+		if current_region_idx == 3:
+			save_mgr.try_unlock_achievement("region4_win")
+		if not active_challenge_id.is_empty():
+			save_mgr.record_challenge_clear(active_challenge_id)
 	return total_stars + int(dcfg["bonus_stars"])
 
 func add_gold(amount: int) -> void:

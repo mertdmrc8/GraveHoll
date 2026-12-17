@@ -324,6 +324,13 @@ func _connect_hud() -> void:
 func _world_to_screen(wpos: Vector2) -> Vector2:
 	return get_viewport().get_canvas_transform() * wpos
 
+func _biome_for_wave_set(ws: String) -> String:
+	match ws:
+		"region2": return "volcano"
+		"region3": return "glacier"
+		"region4": return "swamp"
+		_: return "valley"
+
 func _on_level_selected(region_idx: int, level_idx: int) -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
@@ -338,8 +345,10 @@ func _on_level_selected(region_idx: int, level_idx: int) -> void:
 	_camera.reset_view()
 	_camera.pan_enabled = true
 	_hud.show_campaign_map(false, false)
+	_hud.refresh_challenge_ui(_pad_towers.size())
 	_audio.play("wave_horn", -7.0, 0.04)
 	_audio.play_music("battle")
+	_audio.play_ambient(_biome_for_wave_set(_state.current_wave_set))
 	_refresh_portal_preview()
 
 func _on_return_to_campaign_map() -> void:
@@ -360,6 +369,7 @@ func _on_return_to_campaign_map() -> void:
 	get_tree().paused = keep_battle
 	if not keep_battle:
 		_audio.play_music("menu")
+		_audio.play_ambient("")
 
 func _on_return_to_main_menu() -> void:
 	var keep_battle := _has_active_battle and not _state.is_game_over
@@ -378,6 +388,7 @@ func _on_return_to_main_menu() -> void:
 	get_tree().paused = keep_battle
 	if not keep_battle:
 		_audio.play_music("menu")
+		_audio.play_ambient("")
 
 func _on_resume_active_battle() -> void:
 	if not _has_active_battle or _state.is_game_over:
@@ -390,6 +401,7 @@ func _on_resume_active_battle() -> void:
 	if not _state.wave_active:
 		_refresh_portal_preview()
 	_audio.play_music("boss" if (_state.wave_active and _current_wave_has_boss) else "battle")
+	_audio.play_ambient(_biome_for_wave_set(_state.current_wave_set))
 
 func _on_language_changed() -> void:
 	_refresh_selected_inspector()
@@ -509,6 +521,10 @@ func _on_dock_drag_started(tid: String) -> void:
 	if _state.wave_active:
 		_notify_wave_tower_locked(_mouse_world)
 		return
+	if not _state.is_tower_allowed(tid):
+		_audio.play("base_hit", -15.0, 0.04, 1.38)
+		VfxBurst.spawn_popup(_vfx_layer, _mouse_world + Vector2(0, -32), Loc.t("BU MEYDAN OKUMADA KİLİTLİ!", "LOCKED IN THIS CHALLENGE!"), Color(1.0, 0.42, 0.34), 18, true)
+		return
 	_hud.radial_wheel.close_wheel()
 	_active_trap_id = ""
 	_click_merge_source = null
@@ -522,6 +538,10 @@ func _on_select_build_tower(tid: String) -> void:
 		return
 	if _state.wave_active:
 		_notify_wave_tower_locked(_mouse_world)
+		return
+	if not _state.is_tower_allowed(tid):
+		_audio.play("base_hit", -15.0, 0.04, 1.38)
+		VfxBurst.spawn_popup(_vfx_layer, _mouse_world + Vector2(0, -32), Loc.t("BU MEYDAN OKUMADA KİLİTLİ!", "LOCKED IN THIS CHALLENGE!"), Color(1.0, 0.42, 0.34), 18, true)
 		return
 	_hud.radial_wheel.close_wheel()
 	_active_trap_id = ""
@@ -636,6 +656,7 @@ func _on_sell_selected_tower() -> void:
 	_hud.radial_wheel.close_wheel()
 	_recompute_rune_auras()
 	_state.update_synergies(_pad_towers.values())
+	_hud.refresh_challenge_ui(_pad_towers.size())
 
 func _on_cycle_selected_target() -> void:
 	if _state.wave_active:
@@ -754,6 +775,10 @@ func _try_dock_merge(pad_idx: int, tid: String) -> void:
 	# Direct Dock-to-Tower One-Step Merge (builds & merges in one drop — works even when all pads are full!)
 	if _state.wave_active:
 		_notify_wave_tower_locked(_active_pads[pad_idx])
+		return
+	if not _state.is_tower_allowed(tid):
+		_audio.play("base_hit", -15.0, 0.04, 1.38)
+		VfxBurst.spawn_popup(_vfx_layer, _active_pads[pad_idx] + Vector2(0, -48), Loc.t("BU MEYDAN OKUMADA KİLİTLİ!", "LOCKED IN THIS CHALLENGE!"), Color(1.0, 0.42, 0.34), 18, true)
 		return
 	if not _pad_towers.has(pad_idx):
 		return
@@ -910,6 +935,10 @@ func _spawn_enemy(enemy_id: String, lane_idx: int = 0, custom_pos: Vector2 = Vec
 	e.enemy_split_requested.connect(_on_enemy_split)
 	e.tower_hex_requested.connect(_on_tower_hex)
 	_entities_layer.add_child(e)
+	if e.is_boss and not split_child:
+		_audio.play_boss_entrance()
+		_camera.add_trauma(0.55)
+		_hud.show_boss_entrance_banner(e.display_name, str(GameData.ENEMIES[enemy_id].get("counter", "")))
 
 func _on_enemy_split(pos: Vector2, wp_idx: int, waypoints: Array[Vector2], child_type: String, count: int) -> void:
 	_audio.play("acid_splash", -7.0, 0.10)
@@ -1362,6 +1391,14 @@ func _try_build_tower(pad_idx: int, tid: String) -> void:
 	if _state.wave_active:
 		_notify_wave_tower_locked(_active_pads[pad_idx])
 		return
+	if not _state.is_tower_allowed(tid):
+		_audio.play("base_hit", -15.0, 0.04, 1.38)
+		VfxBurst.spawn_popup(_vfx_layer, _active_pads[pad_idx] + Vector2(0, -32), Loc.t("BU MEYDAN OKUMADA KİLİTLİ!", "LOCKED IN THIS CHALLENGE!"), Color(1.0, 0.42, 0.34), 18, true)
+		return
+	if _state.max_towers > 0 and _pad_towers.size() >= _state.max_towers:
+		_audio.play("base_hit", -15.0, 0.04, 1.38)
+		VfxBurst.spawn_popup(_vfx_layer, _active_pads[pad_idx] + Vector2(0, -42), Loc.t("MAKS %d KULE! (BİRLEŞTİREREK GÜÇLEN)", "MAX %d TOWERS! (MERGE TO POWER UP)") % _state.max_towers, Color(1.0, 0.56, 0.24), 18, true)
+		return
 	var cost: int = int(GameData.TOWERS[tid]["cost"])
 	if not _state.spend_gold(cost):
 		VfxBurst.spawn_popup(_vfx_layer, _active_pads[pad_idx] + Vector2(0, -32), "Yetersiz Altın!", Color(1.0, 0.35, 0.30), 19, false)
@@ -1375,6 +1412,7 @@ func _try_build_tower(pad_idx: int, tid: String) -> void:
 	VfxBurst.spawn_ring(_vfx_layer, tower.position, 68.0, GameData.TOWERS[tid]["color"], 0.32, 4.0)
 	_recompute_rune_auras()
 	_state.update_synergies(_pad_towers.values())
+	_hud.refresh_challenge_ui(_pad_towers.size())
 	_select_tower(tower)
 
 func _deploy_trap(tid: String, pos: Vector2) -> void:
@@ -1731,6 +1769,13 @@ class _PortalWavePreview extends Node2D:
 				draw_rect(Rect2(center.x - ssz.x * 0.5 - 7, center.y + 34, ssz.x + 14, 22), Color(0.08, 0.06, 0.06, 0.94))
 				draw_rect(Rect2(center.x - ssz.x * 0.5 - 7, center.y + 34, ssz.x + 14, 22), ring_col, false, 1.8)
 				draw_string(font, Vector2(center.x - ssz.x * 0.5, center.y + 50), sub_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.92, 0.44))
+			else:
+				var lane_txt := "%s %d" % [Loc.t("CEPHE", "LANE"), idx + 1]
+				var lsz := font.get_string_size(lane_txt, HORIZONTAL_ALIGNMENT_CENTER, -1, 12)
+				draw_rect(Rect2(center.x - lsz.x * 0.5 - 6, center.y + 34, lsz.x + 12, 20), Color(0.08, 0.06, 0.06, 0.92))
+				draw_rect(Rect2(center.x - lsz.x * 0.5 - 6, center.y + 34, lsz.x + 12, 20), ring_col, false, 1.6)
+				draw_string(font, Vector2(center.x - lsz.x * 0.5, center.y + 49), lane_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.88, 0.44))
+			if idx == 0:
 
 				# Illustrated Enemy Preview Card + E1 Trait Badges strip right next to the skull medallion!
 				var show_cnt := mini(items.size(), 4)

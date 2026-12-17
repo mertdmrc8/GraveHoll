@@ -62,8 +62,8 @@ func _initialize() -> void:
 			failures.append("Missing 8-frame enemy anim strip: " + eid + " -> " + anim_p)
 	print("[OK] Verified all %d enemy archetypes & 8-frame animated strips" % GameData.ENEMIES.size())
 
-	# 4. Verify Level-Design Pacing Curve across Region 1, Region 2 & Region 3!
-	for ws_name in ["region1", "region2", "region3"]:
+	# 4. Verify Level-Design Pacing Curve across Region 1, 2, 3 & 4!
+	for ws_name in ["region1", "region2", "region3", "region4"]:
 		var ws := GameData.get_waves_for(ws_name)
 		var pacing_issues := _check_pacing(ws)
 		for p in pacing_issues:
@@ -75,7 +75,7 @@ func _initialize() -> void:
 	var seen_layouts: Dictionary = {}
 	var total_pads_audited := 0
 	for reg in GameData.REGIONS:
-		if not bool(reg["unlocked"]) or bool(reg.get("endless_region", false)):
+		if not bool(reg["unlocked"]) or bool(reg.get("endless_region", false)) or bool(reg.get("challenge_region", false)):
 			continue
 		for lcfg in reg["levels"]:
 			if not bool(lcfg["unlocked"]):

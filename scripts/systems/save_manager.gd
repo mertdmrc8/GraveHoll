@@ -33,11 +33,15 @@ const ACHIEVEMENTS: Array[Dictionary] = [
 	{"id": "region1_clear",  "title": "Yeşilvadi Kahramanı","desc": "1. Bölge finalini (1-5) tamamla.",                  "bonus_stars": 2},
 	{"id": "region2_win",    "title": "Küllerin Efendisi",  "desc": "2. Bölge (Küller Vadisi) içinde bir seviye kazan.", "bonus_stars": 2},
 	{"id": "region3_win",    "title": "Buzul Fatihi",       "desc": "3. Bölge (Buzul Zirvesi) içinde bir seviye kazan.", "bonus_stars": 2},
+	{"id": "region4_win",    "title": "Bataklık Avcısı",    "desc": "4. Bölge (Lanetli Bataklık) içinde bir seviye kazan.", "bonus_stars": 2},
+	{"id": "lich_slayer",    "title": "Filakteri Kıran",    "desc": "3 fazlı Lich Kral Boss'unu alt et.",                "bonus_stars": 2},
+	{"id": "challenge_champ","title": "Meydan Okuma Ustası","desc": "En az 3 farklı Meydan Okuma görevini tamamla.",     "bonus_stars": 3},
 ]
 
 var level_stars: Dictionary = {}
 var level_best_diff: Dictionary = {} # level_id -> "normal" | "hard" | "nightmare" (E12 badges!)
 var endless_records: Dictionary = {} # region_idx_str -> best_wave (E7 Endless Siege!)
+var completed_challenges: Dictionary = {} # challenge_id -> true (v1.3.0 Challenge Mode!)
 var unlocked_skills: Dictionary = {}
 var unlocked_achievements: Dictionary = {}
 var discovered_hybrids: Dictionary = {} # hybrid_id -> true (discovered as you merge!)
@@ -57,7 +61,7 @@ var settings: Dictionary = {
 func _ready() -> void:
 	load_data()
 
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 
 func _pick_save_path(for_write: bool) -> String:
 	# Ç5: Strictly persist inside user:// (never clobbered by exe updates!).
@@ -83,6 +87,11 @@ func _migrate_save(d: Dictionary) -> Dictionary:
 		if not d.has("endless_records") or typeof(d["endless_records"]) != TYPE_DICTIONARY:
 			d["endless_records"] = {}
 		d["version"] = 3
+		v = 3
+	if v < 4:
+		if not d.has("completed_challenges") or typeof(d["completed_challenges"]) != TYPE_DICTIONARY:
+			d["completed_challenges"] = {}
+		d["version"] = 4
 	return d
 
 func load_data(override_path: String = "") -> bool:
@@ -111,6 +120,8 @@ func load_data(override_path: String = "") -> bool:
 		level_best_diff = d["level_best_diff"]
 	if d.has("endless_records") and typeof(d["endless_records"]) == TYPE_DICTIONARY:
 		endless_records = d["endless_records"]
+	if d.has("completed_challenges") and typeof(d["completed_challenges"]) == TYPE_DICTIONARY:
+		completed_challenges = d["completed_challenges"]
 	if d.has("unlocked_skills") and typeof(d["unlocked_skills"]) == TYPE_DICTIONARY:
 		unlocked_skills = d["unlocked_skills"]
 	if d.has("unlocked_achievements") and typeof(d["unlocked_achievements"]) == TYPE_DICTIONARY:
@@ -140,6 +151,7 @@ func save_data(override_path: String = "") -> Error:
 		"level_stars": level_stars,
 		"level_best_diff": level_best_diff,
 		"endless_records": endless_records,
+		"completed_challenges": completed_challenges,
 		"unlocked_skills": unlocked_skills,
 		"unlocked_achievements": unlocked_achievements,
 		"discovered_hybrids": discovered_hybrids,
@@ -167,6 +179,7 @@ func get_total_earned_stars() -> int:
 	for ach in ACHIEVEMENTS:
 		if unlocked_achievements.get(ach["id"], false):
 			total += int(ach["bonus_stars"])
+	total += completed_challenges.size() * 3
 	return total
 
 func get_spent_stars() -> int:
@@ -200,6 +213,19 @@ func record_endless_wave(region_idx: int, wave_num: int) -> bool:
 
 func get_endless_record(region_idx: int) -> int:
 	return int(endless_records.get(str(region_idx), 0))
+
+func record_challenge_clear(challenge_id: String) -> bool:
+	if challenge_id.is_empty():
+		return false
+	var first_clear := not bool(completed_challenges.get(challenge_id, false))
+	completed_challenges[challenge_id] = true
+	if completed_challenges.size() >= 3:
+		try_unlock_achievement("challenge_champ")
+	save_data()
+	return first_clear
+
+func is_challenge_completed(challenge_id: String) -> bool:
+	return bool(completed_challenges.get(challenge_id, false))
 
 func unlock_skill(skill_id: String) -> bool:
 	if unlocked_skills.get(skill_id, false):

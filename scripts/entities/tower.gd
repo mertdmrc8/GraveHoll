@@ -16,8 +16,10 @@ var total_damage_dealt: float = 0.0
 var total_kills: int = 0
 var time_alive: float = 0.0
 
-# Boss Silence / Freeze Debuff (#6)
+# Boss Silence / Freeze Debuff (#6) & Hybrid Signature State (v1.3.0)
 var silence_timer: float = 0.0
+var overclock_timer: float = 0.0
+var _sig_counter: int = 0
 
 # Rune aura bonuses
 var aura_speed_bonus: float = 0.0
@@ -224,8 +226,10 @@ func get_damage() -> float:
 		# Infused Rune Tower gains arcane bolt damage!
 		base_dmg = 34.0 + float(level) * 24.0
 	var mult := _game_state.dmg_mult + _game_state.syn_dmg_bonus
-	if is_hybrid() or is_legendary_tier():
+	if is_hybrid() or is_legendary_tier() or is_infused():
 		mult *= _game_state.hybrid_dmg_mult
+	else:
+		mult *= _game_state.base_tower_dmg_mult
 	var inf := get_infusion_cfg()
 	if not inf.is_empty():
 		mult *= (1.0 + float(inf.get("dmg_bonus", 0.0)))
@@ -238,7 +242,8 @@ func get_fire_rate() -> float:
 		base_rate = 1.45 + float(level) * 0.30
 	var inf := get_infusion_cfg()
 	var inf_spd: float = float(inf.get("spd_bonus", 0.0))
-	return base_rate * (_game_state.spd_mult + _game_state.syn_spd_bonus + aura_speed_bonus + inf_spd)
+	var oc_spd: float = 0.25 if overclock_timer > 0.0 else 0.0
+	return base_rate * (_game_state.spd_mult + _game_state.syn_spd_bonus + aura_speed_bonus + inf_spd + oc_spd)
 
 func get_range() -> float:
 	var cfg: Dictionary = GameData.TOWERS[tower_id]
@@ -415,6 +420,8 @@ func _process(delta: float) -> void:
 	_pulse_t += delta
 	if _muzzle_flash_t > 0.0:
 		_muzzle_flash_t = maxf(0.0, _muzzle_flash_t - delta)
+	if overclock_timer > 0.0:
+		overclock_timer = maxf(0.0, overclock_timer - delta)
 
 	if silence_timer > 0.0:
 		silence_timer = maxf(0.0, silence_timer - delta)
@@ -484,15 +491,40 @@ func _fire_at(target: EnemyEntity) -> void:
 	_play_fire_recoil(target.position)
 	_audio.play(cfg["sfx"], -6.5, 0.08)
 
+	var sig_every: int = int(cfg.get("sig_every", 0))
+	var is_sig_proc := false
+	if sig_every > 0:
+		_sig_counter += 1
+		if _sig_counter >= sig_every:
+			_sig_counter = 0
+			is_sig_proc = true
+
 	if tower_id == "lightning_tower" or tower_id == "frost_storm":
-		_do_chain_lightning(muzzle, target, tower_id == "frost_storm")
+		_do_chain_lightning(muzzle, target, tower_id == "frost_storm", is_sig_proc)
 		return
 	if tower_id == "seismic_tower" or tower_id == "magma_fissure":
-		_do_seismic_slam(tower_id == "magma_fissure")
+		_do_seismic_slam(tower_id == "magma_fissure", is_sig_proc)
 		return
 
 	var proj := ProjectileEntity.acquire(_proj_parent)
-	proj.setup(tower_id, level, muzzle, target, get_damage(), get_extra_crit(), _game_state, _audio, _vfx_parent, _camera, self, infused_id)
+	proj.setup(tower_id, level, muzzle, target, get_damage(), get_extra_crit(), _game_state, _audio, _vfx_parent, _camera, self, infused_id, is_sig_proc)
+
+	# Hybrid Arcane Citadel Signature (every 6th shot): 3-Bolt Golden Volley + 3.5s +25% Overclock pulse!
+	if tower_id == "arcane_citadel" and is_sig_proc:
+		_audio.play("hybrid_proc", -6.0, 0.06)
+		VfxBurst.spawn_ring(_vfx_parent, position, get_range() * 0.85, Color(1.0, 0.88, 0.28, 0.92), 0.45, 5.5)
+		VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -124.0), Loc.t("KADİM AŞIRI YÜK!", "ARCANE OVERCLOCK!"), Color(1.0, 0.90, 0.34), 18, true)
+		for tw_n in get_tree().get_nodes_in_group("towers"):
+			if tw_n is TowerEntity and tw_n.position.distance_to(position) <= get_range():
+				tw_n.overclock_timer = maxf(tw_n.overclock_timer, 3.5)
+		var extra_shots := 0
+		for en_n in get_tree().get_nodes_in_group("enemies"):
+			if extra_shots >= 2:
+				break
+			if en_n is EnemyEntity and en_n != target and en_n.is_targetable() and en_n.position.distance_to(position) <= get_range():
+				var ep := ProjectileEntity.acquire(_proj_parent)
+				ep.setup(tower_id, level, muzzle, en_n, get_damage() * 0.85, get_extra_crit() + 0.35, _game_state, _audio, _vfx_parent, _camera, self, infused_id, false)
+				extra_shots += 1
 
 func _apply_infusion_on_hit(e: EnemyEntity, inf: Dictionary) -> void:
 	if inf.is_empty() or e.is_dead:
@@ -506,7 +538,7 @@ func _apply_infusion_on_hit(e: EnemyEntity, inf: Dictionary) -> void:
 	if bool(inf.get("adds_stun", false)):
 		e.apply_stun(0.42 + float(level) * 0.10)
 
-func _do_chain_lightning(muzzle: Vector2, first_target: EnemyEntity, with_frost: bool) -> void:
+func _do_chain_lightning(muzzle: Vector2, first_target: EnemyEntity, with_frost: bool, is_sig_proc: bool = false) -> void:
 	var cfg: Dictionary = GameData.TOWERS[tower_id]
 	var inf := get_infusion_cfg()
 	var max_jumps: int = int(cfg["chain_count"][level]) + _game_state.chain_bonus + (1 if bool(inf.get("adds_chain", false)) else 0)
@@ -553,9 +585,22 @@ func _do_chain_lightning(muzzle: Vector2, first_target: EnemyEntity, with_frost:
 	elif is_infused():
 		bolt_col = inf["color"]
 	VfxBurst.spawn_lightning_chain(_vfx_parent, pts, bolt_col)
-	_camera.add_trauma(0.22 if with_frost else 0.16)
+	if with_frost and is_sig_proc:
+		# Hybrid Frost Storm Signature: Giant Glacial Sky-Thunder freezing 165px radius!
+		var storm_pos := first_target.position
+		_audio.play("hybrid_proc", -5.5, 0.06)
+		VfxBurst.spawn_sky_lightning(_vfx_parent, storm_pos, 2.2)
+		VfxBurst.spawn_ring(_vfx_parent, storm_pos, 165.0, Color(0.36, 0.96, 1.0, 0.96), 0.48, 6.5)
+		VfxBurst.spawn_popup(_vfx_parent, storm_pos + Vector2(0, -90.0), Loc.t("BUZ YILDIRIMI!", "GLACIAL THUNDER!"), Color(0.45, 0.96, 1.0), 20, true)
+		for en_n in get_tree().get_nodes_in_group("enemies"):
+			if en_n is EnemyEntity and not en_n.is_dead and en_n.position.distance_to(storm_pos) <= 165.0:
+				en_n.take_damage(dmg * 2.2, 0.92, "lightning", true, xcrit + 0.30, self)
+				if not en_n.is_dead:
+					en_n.apply_stun(1.6)
+					en_n.apply_slow(0.72, 4.5)
+	_camera.add_trauma(0.38 if is_sig_proc else (0.22 if with_frost else 0.16))
 
-func _do_seismic_slam(is_magma: bool) -> void:
+func _do_seismic_slam(is_magma: bool, is_sig_proc: bool = false) -> void:
 	var cfg: Dictionary = GameData.TOWERS[tower_id]
 	var inf := get_infusion_cfg()
 	var rng := get_range() * (1.0 + _game_state.syn_splash_bonus * 0.5)
@@ -582,6 +627,19 @@ func _do_seismic_slam(is_magma: bool) -> void:
 		VfxBurst.spawn_ring(_vfx_parent, position, rng, ring_col, 0.38, 6.5)
 		if is_magma:
 			VfxBurst.spawn_fire_explosion(_vfx_parent, position, 1.15)
+			if is_sig_proc:
+				# Hybrid Magma Fissure Signature: Erupts 4 long-range molten fireballs up to 1.45x range!
+				_audio.play("hybrid_proc", -5.5, 0.06)
+				VfxBurst.spawn_ring(_vfx_parent, position, rng * 1.45, Color(1.0, 0.56, 0.16, 0.95), 0.46, 7.0)
+				VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -118.0), Loc.t("MAGMA PÜSKÜRMESİ!", "MAGMA ERUPTION!"), Color(1.0, 0.58, 0.18), 19, true)
+				var launched := 0
+				for en_n in get_tree().get_nodes_in_group("enemies"):
+					if launched >= 4:
+						break
+					if en_n is EnemyEntity and not en_n.is_dead and en_n.position.distance_to(position) <= rng * 1.45:
+						var fp := ProjectileEntity.acquire(_proj_parent)
+						fp.setup("fire_tower", level, position + Vector2(0, -76.0), en_n, dmg * 0.90, xcrit + 0.20, _game_state, _audio, _vfx_parent, _camera, self, "", false)
+						launched += 1
 		else:
 			VfxBurst.spawn_shrapnel(_vfx_parent, position, Color(0.92, 0.80, 0.62))
 		_camera.add_trauma(0.58 if is_magma else 0.46)
@@ -660,6 +718,27 @@ func _draw() -> void:
 		draw_set_transform(Vector2(0, 6), 0.0, Vector2(1.0, 0.62))
 		draw_arc(Vector2.ZERO, 52.0, 0.0, TAU, 36, Color(1.0, 0.85, 0.25, 0.70), 2.8, true)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if overclock_timer > 0.0:
+		var ocp := 0.68 + 0.32 * sin(_pulse_t * 10.0)
+		draw_set_transform(Vector2(0, 6), 0.0, Vector2(1.0, 0.62))
+		draw_arc(Vector2.ZERO, 60.0, 0.0, TAU, 36, Color(1.0, 0.94, 0.42, 0.90 * ocp), 3.6, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# Hybrid Signature Charge Pips (shows live progress toward Signature Proc!)
+	var sig_every: int = int(cfg.get("sig_every", 0))
+	if is_hybrid() and sig_every > 0:
+		var pip_w := 9.5
+		var pip_sx := -float(sig_every - 1) * pip_w * 0.5
+		var pip_y := -122.0 if not is_legendary_tier() else -152.0
+		var primed := (_sig_counter == sig_every - 1)
+		for pi in sig_every:
+			var filled := pi < _sig_counter
+			var pp := Vector2(pip_sx + float(pi) * pip_w, pip_y)
+			draw_circle(pp, 4.2, Color(0.08, 0.08, 0.10, 0.90))
+			if filled or primed:
+				draw_circle(pp, 3.0, Color(1.0, 0.92, 0.28) if primed else col.lightened(0.22))
+			else:
+				draw_circle(pp, 2.2, Color(0.32, 0.34, 0.38, 0.72))
 
 	# Boss Silence / Freeze Debuff Visual
 	if silence_timer > 0.0:

@@ -1,6 +1,6 @@
 {
   "project": "GraveHoll: Kale Savunması",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "art_style": {
     "perspective": "3/4 isometric medieval fantasy tower defense",
     "lighting": "warm top-left key light with crisp dark hand-painted outlines",
@@ -12,7 +12,7 @@
     "report_tool": "asset_report.py --require-alpha --json",
     "preview_tool": "build_preview_sheet.py --columns 3 --cell-size 256",
     "all_checks_passed": true,
-    "verified_at": "2026-12-15"
+    "verified_at": "2026-12-17"
   },
   "ai_disclosure_note": "Evolved Tier 3-4 tower sprites generated via AI image synthesis (Nano Banana / image-generator), manually sliced, flood-fill defringed, and QA-verified over checkerboard contact sheet.",
   "assets": [
@@ -20,7 +20,10 @@
       "id": "stone_outpost_lv3",
       "file": "assets/sprites/towers/stone_outpost_lv3.png",
       "tower_id": "stone_outpost",
-      "tiers": [3, 4],
+      "tiers": [
+        3,
+        4
+      ],
       "width": 220,
       "height": 320,
       "mode": "RGBA",
@@ -34,7 +37,10 @@
       "id": "fire_tower_lv3",
       "file": "assets/sprites/towers/fire_tower_lv3.png",
       "tower_id": "fire_tower",
-      "tiers": [3, 4],
+      "tiers": [
+        3,
+        4
+      ],
       "width": 200,
       "height": 320,
       "mode": "RGBA",
@@ -48,7 +54,10 @@
       "id": "catapult_tower_lv3",
       "file": "assets/sprites/towers/catapult_tower_lv3.png",
       "tower_id": "catapult_tower",
-      "tiers": [3, 4],
+      "tiers": [
+        3,
+        4
+      ],
       "width": 208,
       "height": 320,
       "mode": "RGBA",
@@ -62,7 +71,10 @@
       "id": "ice_tower_lv3",
       "file": "assets/sprites/towers/ice_tower_lv3.png",
       "tower_id": "ice_tower",
-      "tiers": [3, 4],
+      "tiers": [
+        3,
+        4
+      ],
       "width": 186,
       "height": 320,
       "mode": "RGBA",
@@ -76,7 +88,10 @@
       "id": "lightning_tower_lv3",
       "file": "assets/sprites/towers/lightning_tower_lv3.png",
       "tower_id": "lightning_tower",
-      "tiers": [3, 4],
+      "tiers": [
+        3,
+        4
+      ],
       "width": 162,
       "height": 320,
       "mode": "RGBA",
@@ -90,7 +105,10 @@
       "id": "ballista_tower_lv3",
       "file": "assets/sprites/towers/ballista_tower_lv3.png",
       "tower_id": "ballista_tower",
-      "tiers": [3, 4],
+      "tiers": [
+        3,
+        4
+      ],
       "width": 188,
       "height": 320,
       "mode": "RGBA",
@@ -104,7 +122,10 @@
       "id": "seismic_tower_lv3",
       "file": "assets/sprites/towers/seismic_tower_lv3.png",
       "tower_id": "seismic_tower",
-      "tiers": [3, 4],
+      "tiers": [
+        3,
+        4
+      ],
       "width": 199,
       "height": 320,
       "mode": "RGBA",
@@ -118,7 +139,10 @@
       "id": "acid_tower_lv3",
       "file": "assets/sprites/towers/acid_tower_lv3.png",
       "tower_id": "acid_tower",
-      "tiers": [3, 4],
+      "tiers": [
+        3,
+        4
+      ],
       "width": 187,
       "height": 320,
       "mode": "RGBA",
@@ -132,13 +156,256 @@
       "id": "rune_tower_lv3",
       "file": "assets/sprites/towers/rune_tower_lv3.png",
       "tower_id": "rune_tower",
-      "tiers": [3, 4],
+      "tiers": [
+        3,
+        4
+      ],
       "width": 184,
       "height": 320,
       "mode": "RGBA",
       "has_alpha": true,
       "transparent_pixels": 20193,
       "source": "generated:image-generator (evolved_defense_towers_sheet_1797340010480.jpg)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "acid_inferno_lv3",
+      "file": "assets/sprites/hybrids/acid_inferno_lv3.png",
+      "category": "hybrid_evolved",
+      "tiers": [
+        3,
+        4
+      ],
+      "width": 249,
+      "height": 320,
+      "mode": "RGBA",
+      "has_alpha": true,
+      "source": "generated:image-generator (v1.3.0)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "arcane_citadel_lv3",
+      "file": "assets/sprites/hybrids/arcane_citadel_lv3.png",
+      "category": "hybrid_evolved",
+      "tiers": [
+        3,
+        4
+      ],
+      "width": 231,
+      "height": 320,
+      "mode": "RGBA",
+      "has_alpha": true,
+      "source": "generated:image-generator (v1.3.0)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "frost_ballista_lv3",
+      "file": "assets/sprites/hybrids/frost_ballista_lv3.png",
+      "category": "hybrid_evolved",
+      "tiers": [
+        3,
+        4
+      ],
+      "width": 225,
+      "height": 320,
+      "mode": "RGBA",
+      "has_alpha": true,
+      "source": "generated:image-generator (v1.3.0)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "frost_storm_lv3",
+      "file": "assets/sprites/hybrids/frost_storm_lv3.png",
+      "category": "hybrid_evolved",
+      "tiers": [
+        3,
+        4
+      ],
+      "width": 180,
+      "height": 320,
+      "mode": "RGBA",
+      "has_alpha": true,
+      "source": "generated:image-generator (v1.3.0)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "inferno_catapult_lv3",
+      "file": "assets/sprites/hybrids/inferno_catapult_lv3.png",
+      "category": "hybrid_evolved",
+      "tiers": [
+        3,
+        4
+      ],
+      "width": 195,
+      "height": 320,
+      "mode": "RGBA",
+      "has_alpha": true,
+      "source": "generated:image-generator (v1.3.0)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "magma_fissure_lv3",
+      "file": "assets/sprites/hybrids/magma_fissure_lv3.png",
+      "category": "hybrid_evolved",
+      "tiers": [
+        3,
+        4
+      ],
+      "width": 182,
+      "height": 320,
+      "mode": "RGBA",
+      "has_alpha": true,
+      "source": "generated:image-generator (v1.3.0)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "plague_catapult_lv3",
+      "file": "assets/sprites/hybrids/plague_catapult_lv3.png",
+      "category": "hybrid_evolved",
+      "tiers": [
+        3,
+        4
+      ],
+      "width": 191,
+      "height": 320,
+      "mode": "RGBA",
+      "has_alpha": true,
+      "source": "generated:image-generator (v1.3.0)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "storm_ballista_lv3",
+      "file": "assets/sprites/hybrids/storm_ballista_lv3.png",
+      "category": "hybrid_evolved",
+      "tiers": [
+        3,
+        4
+      ],
+      "width": 210,
+      "height": 320,
+      "mode": "RGBA",
+      "has_alpha": true,
+      "source": "generated:image-generator (v1.3.0)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "plague_ghoul",
+      "file": "assets/sprites/enemies/plague_ghoul.png",
+      "category": "region4_enemy",
+      "anim_strip": "assets/sprites/enemies_anim/plague_ghoul.png",
+      "width": 229,
+      "height": 240,
+      "mode": "RGBA",
+      "has_alpha": true,
+      "source": "generated:image-generator (v1.3.0)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "swamp_wraith",
+      "file": "assets/sprites/enemies/swamp_wraith.png",
+      "category": "region4_enemy",
+      "anim_strip": "assets/sprites/enemies_anim/swamp_wraith.png",
+      "width": 246,
+      "height": 240,
+      "mode": "RGBA",
+      "has_alpha": true,
+      "source": "generated:image-generator (v1.3.0)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "crypt_abomination",
+      "file": "assets/sprites/enemies/crypt_abomination.png",
+      "category": "region4_enemy",
+      "anim_strip": "assets/sprites/enemies_anim/crypt_abomination.png",
+      "width": 212,
+      "height": 240,
+      "mode": "RGBA",
+      "has_alpha": true,
+      "source": "generated:image-generator (v1.3.0)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "lich_king_boss",
+      "file": "assets/sprites/enemies/lich_king_boss.png",
+      "category": "region4_enemy",
+      "anim_strip": "assets/sprites/enemies_anim/lich_king_boss.png",
+      "width": 213,
+      "height": 240,
+      "mode": "RGBA",
+      "has_alpha": true,
+      "source": "generated:image-generator (v1.3.0)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "map_r4_1_swamp",
+      "file": "assets/sprites/map_r4_1_swamp.png",
+      "category": "region4_map",
+      "width": 1920,
+      "height": 1080,
+      "mode": "RGB",
+      "has_alpha": false,
+      "source": "generated:image-generator (v1.3.0)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "map_r4_2_cryptfork",
+      "file": "assets/sprites/map_r4_2_cryptfork.png",
+      "category": "region4_map",
+      "width": 1920,
+      "height": 1080,
+      "mode": "RGB",
+      "has_alpha": false,
+      "source": "generated:image-generator (v1.3.0)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "map_r4_3_bonebridges",
+      "file": "assets/sprites/map_r4_3_bonebridges.png",
+      "category": "region4_map",
+      "width": 1920,
+      "height": 1080,
+      "mode": "RGB",
+      "has_alpha": false,
+      "source": "generated:image-generator (v1.3.0)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "map_r4_4_misttrilane",
+      "file": "assets/sprites/map_r4_4_misttrilane.png",
+      "category": "region4_map",
+      "width": 1920,
+      "height": 1080,
+      "mode": "RGB",
+      "has_alpha": false,
+      "source": "generated:image-generator (v1.3.0)",
+      "technical_checks_passed": true,
+      "visual_qa_passed": true
+    },
+    {
+      "id": "map_r4_5_lichcitadel",
+      "file": "assets/sprites/map_r4_5_lichcitadel.png",
+      "category": "region4_map",
+      "width": 1920,
+      "height": 1080,
+      "mode": "RGB",
+      "has_alpha": false,
+      "source": "generated:image-generator (v1.3.0)",
       "technical_checks_passed": true,
       "visual_qa_passed": true
     }

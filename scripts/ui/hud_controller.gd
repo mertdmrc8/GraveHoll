@@ -53,6 +53,12 @@ var _boss_bar_name: Label
 var _boss_bar_hp: ProgressBar
 var _boss_bar_hp_lbl: Label
 var _boss_bar_badge: Label
+var _boss_intro_panel: PanelContainer
+var _boss_intro_title: Label
+var _boss_intro_sub: Label
+var _boss_intro_tween: Tween = null
+var _challenge_banner_panel: PanelContainer
+var _challenge_banner_lbl: Label
 var _enemy_hover_panel: PanelContainer
 var _enemy_hover_title: Label
 var _enemy_hover_stats: Label
@@ -570,6 +576,51 @@ func _build_ui() -> void:
 	_boss_bar_hp.add_theme_stylebox_override("background", bhp_bg)
 	_boss_bar_hp.add_theme_stylebox_override("fill", bhp_fill)
 	bb_v.add_child(_boss_bar_hp)
+
+	# v1.3.0 Dramatic Boss Entrance Banner (non-blocking top-center flash banner)
+	_boss_intro_panel = PanelContainer.new()
+	_boss_intro_panel.anchor_left = 0.5; _boss_intro_panel.anchor_right = 0.5
+	_boss_intro_panel.anchor_top = 0.0; _boss_intro_panel.anchor_bottom = 0.0
+	_boss_intro_panel.offset_left = -330; _boss_intro_panel.offset_right = 330
+	_boss_intro_panel.offset_top = 92; _boss_intro_panel.offset_bottom = 176
+	_boss_intro_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_intro_panel.visible = false
+	_boss_intro_panel.add_theme_stylebox_override("panel", UiTheme.panel_wood(true, Color(1.0, 0.56, 0.48), 22, 10))
+	root.add_child(_boss_intro_panel)
+
+	var bi_v := VBoxContainer.new()
+	bi_v.alignment = BoxContainer.ALIGNMENT_CENTER
+	bi_v.add_theme_constant_override("separation", 3)
+	bi_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_intro_panel.add_child(bi_v)
+
+	_boss_intro_title = Label.new()
+	_boss_intro_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_intro_title.clip_text = true
+	UiTheme.style_label(_boss_intro_title, 22, Color(1.0, 0.36, 0.26), true, 4)
+	bi_v.add_child(_boss_intro_title)
+
+	_boss_intro_sub = Label.new()
+	_boss_intro_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_intro_sub.clip_text = true
+	UiTheme.style_label(_boss_intro_sub, 13, UiTheme.COL_PARCHMENT, false, 2)
+	bi_v.add_child(_boss_intro_sub)
+
+	# v1.3.0 Active Challenge Rule Pill (top-left under synergy bar)
+	_challenge_banner_panel = PanelContainer.new()
+	_challenge_banner_panel.anchor_left = 0.0; _challenge_banner_panel.anchor_right = 0.0
+	_challenge_banner_panel.offset_left = 16; _challenge_banner_panel.offset_right = 640
+	_challenge_banner_panel.offset_top = 122; _challenge_banner_panel.offset_bottom = 156
+	_challenge_banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_challenge_banner_panel.visible = false
+	_challenge_banner_panel.add_theme_stylebox_override("panel", UiTheme.panel_stone(true, Color(1.0, 0.62, 0.80), 12, 5))
+	root.add_child(_challenge_banner_panel)
+
+	_challenge_banner_lbl = Label.new()
+	_challenge_banner_lbl.clip_text = true
+	_challenge_banner_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiTheme.style_label(_challenge_banner_lbl, 13, Color(1.0, 0.86, 0.92), true, 2)
+	_challenge_banner_panel.add_child(_challenge_banner_lbl)
 
 	# E2: Live Enemy Hover Mini-Card (non-blocking, clamped inside viewport)
 	_enemy_hover_panel = PanelContainer.new()
@@ -1092,8 +1143,8 @@ func _build_main_menu_overlay(root: Control) -> void:
 	row3.add_child(b_quit)
 
 	var ver := Label.new()
-	var ver_str := ("v" + _updater.current_version) if _updater != null else "v1.0.6"
-	ver.text = "%s • %s" % [ver_str, Loc.t("15 Harita • Evrensel Merge • 6 Sinerji • 28 Düşman", "15 Maps • Universal Merge • 6 Synergies • 28 Enemies")]
+	var ver_str := ("v" + _updater.current_version) if _updater != null else "v1.3.0"
+	ver.text = "%s • %s" % [ver_str, Loc.t("20 Harita • 32 Düşman • 8 Hibrit İmza • 6 Meydan Okuma", "20 Maps • 32 Enemies • 8 Hybrid Skills • 6 Challenges")]
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ver.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiTheme.style_label(ver, 12, UiTheme.COL_PARCHMENT_DIM, false, 2)
@@ -1200,9 +1251,9 @@ func _build_campaign_overlay(root: Control) -> void:
 		diff_h.add_child(db)
 		_diff_buttons[did] = db
 
-	# 5 Region Tabs Row
+	# 6 Region & Mode Tabs Row
 	var tabs_h := HBoxContainer.new()
-	tabs_h.add_theme_constant_override("separation", 10)
+	tabs_h.add_theme_constant_override("separation", 8)
 	cv.add_child(tabs_h)
 
 	_region_tabs.clear()
@@ -1210,10 +1261,21 @@ func _build_campaign_overlay(root: Control) -> void:
 		var reg: Dictionary = GameData.REGIONS[r_idx]
 		var rbtn := Button.new()
 		rbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		rbtn.custom_minimum_size = Vector2(0, 68)
+		rbtn.custom_minimum_size = Vector2(0, 66)
+		rbtn.clip_text = true
 		var is_endless_reg: bool = bool(reg.get("endless_region", false))
-		var tag := Loc.t("∞ 3 Sonsuz Arena", "∞ 3 Endless Arenas") if is_endless_reg else (Loc.t("5 Seviye Açık", "5 Levels Open") if bool(reg["unlocked"]) else "Coming Soon")
-		var prefix_lbl := Loc.t("MOD", "MODE") if is_endless_reg else ("%s %d" % [Loc.t("Bölge", "Region"), int(reg["index"])])
+		var is_chal_reg: bool = bool(reg.get("challenge_region", false))
+		var tag := ""
+		var prefix_lbl := ""
+		if is_endless_reg:
+			tag = Loc.t("∞ 4 Arena", "∞ 4 Arenas")
+			prefix_lbl = Loc.t("MOD", "MODE")
+		elif is_chal_reg:
+			tag = Loc.t("⚡ 6 Görev (+3★)", "⚡ 6 Trials (+3★)")
+			prefix_lbl = Loc.t("MOD", "MODE")
+		else:
+			tag = Loc.t("5 Seviye", "5 Levels") if bool(reg["unlocked"]) else "Soon"
+			prefix_lbl = "%s %d" % [Loc.t("Bölge", "Reg"), int(reg["index"])]
 		rbtn.text = "%s: %s\n%s" % [prefix_lbl, Loc.tr_str(reg["name"]), tag]
 		rbtn.pressed.connect(func(): _select_region_tab(r_idx))
 		tabs_h.add_child(rbtn)
@@ -1274,16 +1336,20 @@ func _select_region_tab(r_idx: int) -> void:
 		var reg: Dictionary = GameData.REGIONS[i]
 		var unlocked: bool = bool(reg["unlocked"])
 		if i == r_idx:
-			UiTheme.style_button(_region_tabs[i], "gold" if unlocked else "bronze", 14)
+			UiTheme.style_button(_region_tabs[i], "gold" if unlocked else "bronze", 12)
 		else:
-			UiTheme.style_button(_region_tabs[i], "bronze" if unlocked else "stone", 13)
+			UiTheme.style_button(_region_tabs[i], "bronze" if unlocked else "stone", 11)
 
 	var active_reg: Dictionary = GameData.REGIONS[r_idx]
 	var rcol: Color = active_reg["color"]
 	var is_endless_reg: bool = bool(active_reg.get("endless_region", false))
+	var is_chal_reg: bool = bool(active_reg.get("challenge_region", false))
 	if is_endless_reg:
 		_region_header_lbl.text = "∞  %s  —  %s" % [Loc.tr_str(active_reg["name"]), Loc.tr_str(active_reg["subtitle"])]
 		UiTheme.style_label(_region_header_lbl, 20, UiTheme.COL_GOLD, true, 3)
+	elif is_chal_reg:
+		_region_header_lbl.text = "⚡  %s  —  %s" % [Loc.tr_str(active_reg["name"]), Loc.tr_str(active_reg["subtitle"])]
+		UiTheme.style_label(_region_header_lbl, 20, Color(1.0, 0.52, 0.74), true, 3)
 	elif bool(active_reg["unlocked"]):
 		_region_header_lbl.text = "%s %d: %s  —  %s" % [Loc.t("BÖLGE", "REGION"), int(active_reg["index"]), Loc.tr_str(active_reg["name"]), Loc.tr_str(active_reg["subtitle"])]
 		UiTheme.style_label(_region_header_lbl, 20, UiTheme.COL_GOLD, true, 3)
@@ -1324,13 +1390,22 @@ func _select_region_tab(r_idx: int) -> void:
 
 		if is_open:
 			var is_endless_lvl: bool = bool(lcfg.get("endless", false))
+			var cid: String = str(lcfg.get("challenge_id", ""))
+			var is_chal_lvl: bool = not cid.is_empty()
 			if is_endless_lvl:
 				var rec_w: int = _save.get_endless_record(int(lcfg.get("endless_slot", 0))) if _save != null else 0
 				var rec_lbl := Label.new()
 				rec_lbl.text = ("%s: %s %d" % [Loc.t("REKOR", "BEST"), Loc.t("Dalga", "Wave"), rec_w]) if rec_w > 0 else Loc.t("Henüz Rekor Yok", "No Record Yet")
 				rec_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				UiTheme.style_label(rec_lbl, 17, UiTheme.COL_GOLD if rec_w > 0 else UiTheme.COL_PARCHMENT_DIM, true, 2)
+				UiTheme.style_label(rec_lbl, 16, UiTheme.COL_GOLD if rec_w > 0 else UiTheme.COL_PARCHMENT_DIM, true, 2)
 				lv.add_child(rec_lbl)
+			elif is_chal_lvl:
+				var cleared := _save != null and _save.is_challenge_completed(cid)
+				var c_badge := Label.new()
+				c_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				c_badge.text = Loc.t("★ TAMAMLANDI (+3★)", "★ CLEARED (+3★)") if cleared else Loc.t("⚡ ÖDÜL: +3 BONUS ★", "⚡ REWARD: +3 BONUS ★")
+				UiTheme.style_label(c_badge, 14, UiTheme.COL_EMERALD if cleared else UiTheme.COL_GOLD, true, 2)
+				lv.add_child(c_badge)
 			else:
 				var stars: int = int(_save.level_stars.get(lcfg["id"], 0)) if _save != null else 0
 				var star_lbl := Label.new()
@@ -1354,19 +1429,19 @@ func _select_region_tab(r_idx: int) -> void:
 				w_str,
 				int(lcfg["start_gold"]), Loc.t("Altın", "Gold"),
 				Loc.t("Zorluk", "Scale"), float(lcfg["hp_mult"]),
-				lcfg["desc"] if not Loc.is_en() else ""
+				lcfg["desc"] if not Loc.is_en() else str(lcfg.get("rule_short", ""))
 			]
 			info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			info.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			UiTheme.style_label(info, 13, UiTheme.COL_PARCHMENT_DIM, false, 2)
+			UiTheme.style_label(info, 12 if is_chal_lvl else 13, UiTheme.COL_PARCHMENT_DIM, false, 2)
 			lv.add_child(info)
 
 			var play_b := Button.new()
-			play_b.text = Loc.t("SONSUZ OYNA", "PLAY ENDLESS") if is_endless_lvl else Loc.t("OYNA", "PLAY")
-			play_b.custom_minimum_size = Vector2(168, 46)
+			play_b.text = Loc.t("SONSUZ OYNA", "PLAY ENDLESS") if is_endless_lvl else (Loc.t("BAŞLAT", "START TRIAL") if is_chal_lvl else Loc.t("OYNA", "PLAY"))
+			play_b.custom_minimum_size = Vector2(150 if is_chal_lvl else 168, 44)
 			play_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			UiTheme.style_button(play_b, "gold" if is_endless_lvl else "crimson", 15)
+			UiTheme.style_button(play_b, "gold" if is_endless_lvl else ("emerald" if is_chal_lvl else "crimson"), 14 if is_chal_lvl else 15)
 			play_b.pressed.connect(func(): level_selected.emit(r_idx, l_idx))
 			lv.add_child(play_b)
 		else:
@@ -1876,7 +1951,40 @@ func _on_wave_changed(wave_idx: int, total: int, title: String, active: bool) ->
 	for tid in _tower_buttons.keys():
 		var info: Dictionary = _tower_buttons[tid]
 		var btn: Button = info["btn"]
-		btn.disabled = active
+		var allowed := _gs == null or _gs.is_tower_allowed(tid)
+		btn.disabled = active or (not allowed)
+		btn.modulate = Color(0.45, 0.42, 0.44, 0.65) if not allowed else Color.WHITE
+
+func refresh_challenge_ui(tower_count: int = 0) -> void:
+	if _gs == null:
+		return
+	for tid in _tower_buttons.keys():
+		var info: Dictionary = _tower_buttons[tid]
+		var btn: Button = info["btn"]
+		var allowed := _gs.is_tower_allowed(tid)
+		btn.disabled = _gs.wave_active or (not allowed)
+		btn.modulate = Color(0.45, 0.42, 0.44, 0.65) if not allowed else Color.WHITE
+	if _challenge_banner_panel != null:
+		var has_chal := (not _gs.is_in_menu) and (not _gs.active_challenge_id.is_empty())
+		_challenge_banner_panel.visible = has_chal
+		if has_chal:
+			var extra := ("  •  %s: %d/%d" % [Loc.t("KULE", "TOWERS"), tower_count, _gs.max_towers]) if _gs.max_towers > 0 else ""
+			_challenge_banner_lbl.text = "⚡ %s%s" % [_gs.challenge_rule_short, extra]
+
+func show_boss_entrance_banner(boss_name: String, subtitle: String) -> void:
+	if _boss_intro_panel == null:
+		return
+	if _boss_intro_tween != null and _boss_intro_tween.is_valid():
+		_boss_intro_tween.kill()
+	_boss_intro_title.text = "☠  %s  ☠" % Loc.tr_str(boss_name).to_upper()
+	_boss_intro_sub.text = subtitle
+	_boss_intro_panel.visible = true
+	_boss_intro_panel.modulate.a = 0.0
+	_boss_intro_tween = create_tween()
+	_boss_intro_tween.tween_property(_boss_intro_panel, "modulate:a", 1.0, 0.25)
+	_boss_intro_tween.tween_interval(2.4)
+	_boss_intro_tween.tween_property(_boss_intro_panel, "modulate:a", 0.0, 0.45)
+	_boss_intro_tween.tween_callback(func(): _boss_intro_panel.visible = false)
 
 func update_wave_countdown(next_wave: int, rem_sec: float, early_bonus: int) -> void:
 	if _btn_wave == null or _btn_wave.disabled:
@@ -1974,7 +2082,12 @@ func update_boss_bar(boss: EnemyEntity) -> void:
 	_boss_bar_panel.visible = true
 	_boss_bar_icon.texture = _get_icon(str(ec.get("sprite", "res://assets/sprites/ui/icon_early_skull.png")))
 	_boss_bar_name.text = "☠ %s" % Loc.tr_str(str(ec.get("name", "BOSS")))
-	_boss_bar_badge.text = Loc.t("🔥 ÖFKELİ!", "🔥 ENRAGED!") if boss.is_enraged else Loc.t("BOSS", "BOSS")
+	if boss.phylactery_timer > 0.0:
+		_boss_bar_badge.text = Loc.t("🛡 FİLAKTERİ KALKANI!", "🛡 PHYLACTERY!")
+	elif boss.boss_skill == "lich_phylactery" and boss._lich_phase >= 3:
+		_boss_bar_badge.text = Loc.t("☠ FAZ 3: ÖLÜM FIRTINASI", "☠ PHASE 3: DEATH STORM")
+	else:
+		_boss_bar_badge.text = Loc.t("🔥 ÖFKELİ!", "🔥 ENRAGED!") if boss.is_enraged else Loc.t("BOSS", "BOSS")
 	var pct := clampf(boss.hp / maxf(1.0, boss.max_hp) * 100.0, 0.0, 100.0)
 	_boss_bar_hp.value = pct
 	_boss_bar_hp_lbl.text = "%d / %d" % [maxi(0, int(ceil(boss.hp))), int(ceil(boss.max_hp))]
@@ -2150,6 +2263,10 @@ func _set_battle_hud_visible(vis: bool) -> void:
 		_synergy_bar.visible = false
 	if not vis and _streak_panel != null:
 		_streak_panel.visible = false
+	if not vis and _challenge_banner_panel != null:
+		_challenge_banner_panel.visible = false
+	if not vis and _boss_intro_panel != null:
+		_boss_intro_panel.visible = false
 
 func show_main_menu(vis: bool, can_resume: bool = false) -> void:
 	_can_resume_battle = can_resume

@@ -6,6 +6,7 @@ var infused_id: String = ""
 var level: int = 0
 var damage: float = 20.0
 var extra_crit: float = 0.0
+var is_sig_proc: bool = false
 var _start_pos := Vector2.ZERO
 var _target_pos := Vector2.ZERO
 var _target: EnemyEntity = null
@@ -51,6 +52,7 @@ func release() -> void:
 	_pooled_active = false
 	_target = null
 	_source_tower = null
+	is_sig_proc = false
 	_trail.clear()
 	visible = false
 	set_process(false)
@@ -67,10 +69,11 @@ static func clear_pool(clear_textures: bool = false) -> void:
 	if clear_textures:
 		_tex_cache.clear()
 
-func setup(p_tower_id: String, p_lvl: int, from_pos: Vector2, target: EnemyEntity, p_dmg: float, p_crit: float, gs: GameState, audio: AudioManager, vfx_p: Node, cam: CameraFeel, src_tower: TowerEntity = null, p_infused_id: String = "") -> void:
+func setup(p_tower_id: String, p_lvl: int, from_pos: Vector2, target: EnemyEntity, p_dmg: float, p_crit: float, gs: GameState, audio: AudioManager, vfx_p: Node, cam: CameraFeel, src_tower: TowerEntity = null, p_infused_id: String = "", p_sig_proc: bool = false) -> void:
 	tower_id = p_tower_id
 	infused_id = p_infused_id
 	level = p_lvl
+	is_sig_proc = p_sig_proc
 	_start_pos = from_pos
 	_target = target
 	_target_pos = target.position + Vector2(0, -24.0)
@@ -221,8 +224,11 @@ func _impact() -> void:
 			if d <= splash:
 				var falloff := lerpf(1.0, 0.65, d / maxf(1.0, splash))
 				var final_d := damage * falloff
-				if tower_id == "frost_ballista" and enemy_node.is_flying:
-					final_d *= float(cfg.get("air_bonus", 1.5))
+				if tower_id == "frost_ballista":
+					if enemy_node.is_flying:
+						final_d *= float(cfg.get("air_bonus", 1.5))
+					if enemy_node.is_boss and enemy_node.slow_timer > 0.0:
+						final_d *= 1.45
 				enemy_node.take_damage(final_d, pierce, _dmg_tag(), true, extra_crit, _source_tower)
 				if not enemy_node.is_dead:
 					_apply_status(enemy_node, cfg, inf)
@@ -231,13 +237,19 @@ func _impact() -> void:
 			var final_dmg := damage
 			if (tower_id == "ballista_tower" or tower_id == "storm_ballista") and _target.is_flying:
 				final_dmg *= float(cfg.get("air_bonus", 1.4))
-			_target.take_damage(final_dmg, pierce, _dmg_tag(), true, extra_crit, _source_tower)
+			var eff_crit := 1.0 if (tower_id == "storm_ballista" and is_sig_proc) else extra_crit
+			_target.take_damage(final_dmg, pierce, _dmg_tag(), true, eff_crit, _source_tower)
 			if not _target.is_dead:
 				_apply_status(_target, cfg, inf)
 
 	# Hybrid Storm Ballista OR Lightning-Infused Universal Fusion chain lightning!
 	if tower_id == "storm_ballista":
-		_storm_ballista_arc(impact_pos, int(cfg["chain_count"][level]) + _game_state.chain_bonus, float(cfg["chain_range"]), 0.52)
+		var extra_j := 4 if is_sig_proc else 0
+		if is_sig_proc:
+			_audio.play("hybrid_proc", -6.0, 0.06)
+			VfxBurst.spawn_ring(_vfx_parent, impact_pos, 115.0, Color(0.52, 0.90, 1.0, 0.96), 0.36, 5.0)
+			VfxBurst.spawn_popup(_vfx_parent, impact_pos + Vector2(0, -64.0), Loc.t("ŞİMŞEK DELİCİ!", "ARC SURGE!"), Color(0.62, 0.92, 1.0), 19, true)
+		_storm_ballista_arc(impact_pos, int(cfg["chain_count"][level]) + _game_state.chain_bonus + extra_j, float(cfg["chain_range"]) * (1.25 if is_sig_proc else 1.0), 0.72 if is_sig_proc else 0.52)
 	elif bool(inf.get("adds_chain", false)):
 		_storm_ballista_arc(impact_pos, 2 + _game_state.chain_bonus, 185.0, 0.45)
 
@@ -254,6 +266,20 @@ func _impact() -> void:
 			VfxBurst.spawn_fire_explosion(_vfx_parent, impact_pos, 1.35 * _game_state.splash_mult)
 			VfxBurst.spawn_ring(_vfx_parent, impact_pos, splash, Color(1.0, 0.38, 0.10, 0.90), 0.38, 6.0)
 			_audio.play("boom", -5.0, 0.06)
+			if is_sig_proc:
+				# Hybrid Inferno Catapult Signature: Splits into 3 mini-meteors carpeting nearby enemies!
+				_audio.play("hybrid_proc", -6.0, 0.06)
+				VfxBurst.spawn_popup(_vfx_parent, impact_pos + Vector2(0, -72.0), Loc.t("METEOR DUŞU!", "METEOR SHOWER!"), Color(1.0, 0.56, 0.18), 19, true)
+				for mi in 3:
+					var mang := float(mi) * TAU / 3.0 + randf_range(-0.3, 0.3)
+					var mpos := impact_pos + Vector2(cos(mang), sin(mang)) * randf_range(75.0, 125.0)
+					VfxBurst.spawn_fire_explosion(_vfx_parent, mpos, 0.85)
+					VfxBurst.spawn_ring(_vfx_parent, mpos, 95.0, Color(1.0, 0.46, 0.14, 0.88), 0.32, 4.0)
+					for en_n in get_tree().get_nodes_in_group("enemies"):
+						if en_n is EnemyEntity and not en_n.is_dead and en_n.position.distance_to(mpos) <= 98.0:
+							en_n.take_damage(damage * 0.55, 0.72, "fire", true, extra_crit, _source_tower)
+							if not en_n.is_dead:
+								en_n.apply_burn(float(cfg["burn_dps"][level]), float(cfg["burn_dur"]))
 			_camera.add_trauma(0.56)
 			_camera.add_kick(Vector2(0.0, 1.0), 18.0)
 		"catapult_tower":
@@ -266,7 +292,13 @@ func _impact() -> void:
 		"plague_catapult":
 			VfxBurst.spawn_rock_shatter(_vfx_parent, impact_pos, true)
 			VfxBurst.spawn_ring(_vfx_parent, impact_pos, splash, Color(0.45, 1.0, 0.24, 0.90), 0.45, 5.5)
-			_spawn_acid_puddle(impact_pos, splash * 0.82)
+			if is_sig_proc:
+				# Hybrid Plague Catapult Signature: Leaves a persistent 4.5s bubbling Acid Bog Pool!
+				_audio.play("hybrid_proc", -6.0, 0.06)
+				VfxBurst.spawn_popup(_vfx_parent, impact_pos + Vector2(0, -70.0), Loc.t("ZEHİRLİ GÖL!", "TOXIC BOG!"), Color(0.48, 1.0, 0.28), 19, true)
+				VfxBurst.spawn_acid_bog(_vfx_parent, impact_pos, splash * 0.85, float(cfg["acid_dps"][level]) * 1.15, float(cfg["acid_vuln"][level]), 4.5, _source_tower)
+			else:
+				_spawn_acid_puddle(impact_pos, splash * 0.82)
 			_audio.play("boom", -6.5, 0.08)
 			_camera.add_trauma(0.44)
 		"ice_tower", "frost_ballista":

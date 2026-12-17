@@ -40,6 +40,11 @@ var boss_skill: String = ""
 var is_enraged: bool = false
 var heals_allies: bool = false
 var is_dead: bool = false
+var revive_hp_pct: float = 0.0
+var _has_revived: bool = false
+var phylactery_timer: float = 0.0
+var _lich_phase: int = 1
+var _audio_ref: AudioManager = null
 
 # Path progress
 var _waypoints: Array[Vector2] = []
@@ -126,6 +131,11 @@ func setup(p_id: String, waypoints: Array[Vector2], wave_scale: float, gs: GameS
 		gold_reward = int(round(float(gold_reward) * 3.0))
 	boss_skill = str(cfg.get("boss_skill", ""))
 	heals_allies = bool(cfg.get("heals_allies", false))
+	revive_hp_pct = float(cfg.get("revive_hp_pct", 0.0))
+	_has_revived = false
+	phylactery_timer = 0.0
+	_lich_phase = 1
+	_audio_ref = get_tree().get_first_node_in_group("audio_mgr") as AudioManager if is_inside_tree() else null
 	_sprite_height = float(cfg["height"])
 	_base_tint = cfg["tint"]
 	_lane_offset = Vector2(randf_range(-10.0, 10.0), randf_range(-12.0, 12.0))
@@ -178,7 +188,8 @@ func setup(p_id: String, waypoints: Array[Vector2], wave_scale: float, gs: GameS
 	if is_boss:
 		_shader_mat.set_shader_parameter("outline_strength", 0.92)
 		_shader_mat.set_shader_parameter("outline_px", 3.2)
-		_shader_mat.set_shader_parameter("outline_color", Color(0.36, 0.92, 1.0) if boss_skill == "frost_nova" else Color(1.0, 0.34, 0.16))
+		var b_out := Color(0.28, 0.98, 0.56) if boss_skill == "lich_phylactery" else (Color(0.36, 0.92, 1.0) if boss_skill == "frost_nova" else Color(1.0, 0.34, 0.16))
+		_shader_mat.set_shader_parameter("outline_color", b_out)
 	elif is_golden:
 		_shader_mat.set_shader_parameter("outline_strength", 0.96)
 		_shader_mat.set_shader_parameter("outline_px", 2.8)
@@ -236,6 +247,8 @@ func _process(delta: float) -> void:
 			_sprite.modulate.a = 0.34
 	if stun_timer > 0.0:
 		stun_timer = maxf(0.0, stun_timer - delta)
+	if phylactery_timer > 0.0:
+		phylactery_timer = maxf(0.0, phylactery_timer - delta)
 	if burn_timer > 0.0:
 		burn_timer = maxf(0.0, burn_timer - delta)
 	if acid_timer > 0.0:
@@ -276,9 +289,30 @@ func _process(delta: float) -> void:
 			VfxBurst.spawn_ring(_vfx_parent, position, 82.0, Color(1.0, 0.28, 0.16, 0.92), 0.36, 4.5)
 			VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -_sprite_height - 16.0), Loc.t("DEPAR!", "SPRINT!"), Color(1.0, 0.42, 0.22), 18, true)
 
-	# Boss Special Abilities (#6 + Region 3 Frost King!)
+	# Boss Special Abilities (#6 + Region 3 Frost King + Region 4 Multi-Phase Lich King!)
 	if is_boss and not boss_skill.is_empty() and stun_timer <= 0.0:
-		if not is_enraged and hp <= max_hp * 0.50 and boss_skill in ["war_roar", "volcano_cataclysm", "frost_nova"]:
+		if boss_skill == "lich_phylactery":
+			if _lich_phase == 1 and hp <= max_hp * 0.65:
+				_lich_phase = 2
+				phylactery_timer = 4.5
+				if _vfx_parent != null:
+					VfxBurst.spawn_ring(_vfx_parent, position, 220.0, Color(0.28, 0.98, 0.56, 0.96), 0.58, 7.5)
+					VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -_sprite_height - 26.0), Loc.t("FAZ 2: FİLAKTERİ KALKANI!", "PHASE 2: PHYLACTERY SHIELD!"), Color(0.36, 1.0, 0.62), 22, true)
+				boss_summon_requested.emit(position, _wp_idx, _waypoints, "swamp_wraith", 2)
+				if _audio_ref != null:
+					_audio_ref.play("boss_roar", -7.0, 0.04, 1.12)
+			elif _lich_phase < 3 and hp <= max_hp * 0.30:
+				_lich_phase = 3
+				is_enraged = true
+				base_speed *= 1.28
+				if _vfx_parent != null:
+					VfxBurst.spawn_ring(_vfx_parent, position, 250.0, Color(0.68, 0.32, 1.0, 0.96), 0.62, 8.0)
+					VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -_sprite_height - 26.0), Loc.t("FAZ 3: ÖLÜM FIRTINASI!", "PHASE 3: DEATH STORM!"), Color(0.84, 0.44, 1.0), 23, true)
+				boss_summon_requested.emit(position, _wp_idx, _waypoints, "bone_guard", 2)
+				boss_silence_requested.emit(position, 390.0, 2.4)
+				if _audio_ref != null:
+					_audio_ref.play("boss_roar", -6.0, 0.04, 0.92)
+		elif not is_enraged and hp <= max_hp * 0.50 and boss_skill in ["war_roar", "volcano_cataclysm", "frost_nova"]:
 			is_enraged = true
 			base_speed *= 1.30
 			if _vfx_parent != null:
@@ -445,6 +479,12 @@ func _trigger_boss_skill() -> void:
 				VfxBurst.spawn_shrapnel(_vfx_parent, position, Color(0.58, 0.96, 1.0))
 			boss_silence_requested.emit(position, 390.0, 2.6)
 			boss_summon_requested.emit(position, _wp_idx, _waypoints, "frost_goblin", 2)
+		"lich_phylactery":
+			_boss_cd = 6.2 if _lich_phase >= 3 else 7.2
+			if _vfx_parent != null:
+				VfxBurst.spawn_ring(_vfx_parent, position, 360.0, Color(0.28, 0.98, 0.56, 0.95), 0.55, 7.0)
+			boss_summon_requested.emit(position, _wp_idx, _waypoints, "plague_ghoul", 3 if _lich_phase >= 3 else 2)
+			tower_hex_requested.emit(position, 340.0, 2.3)
 
 func _pulse_heal() -> void:
 	if _vfx_parent == null:
@@ -506,6 +546,8 @@ func take_damage(raw_dmg: float, armor_pierce: float = 0.0, dmg_tag: String = "n
 	var total_pierce := clampf(armor_pierce + _game_state.syn_pierce_bonus, 0.0, 1.0)
 	var eff_armor := clampf(armor * (1.0 - total_pierce) * (1.0 - acid_vuln * 0.75), 0.0, 0.85)
 	var dmg := raw_dmg * (1.0 - eff_armor)
+	if phylactery_timer > 0.0:
+		dmg *= 0.50
 	if acid_timer > 0.0:
 		dmg *= (1.0 + acid_vuln)
 
@@ -583,13 +625,15 @@ func take_damage(raw_dmg: float, armor_pierce: float = 0.0, dmg_tag: String = "n
 	if dmg_tag != "dot":
 		anim_state = AnimState.HURT
 		_hurt_t = 0.18
-		_hurt_jolt = -_move_dir * (10.0 if not is_boss else 5.0)
+		_hurt_jolt = -_move_dir * (14.0 if is_crit and not is_boss else (10.0 if not is_boss else 5.0))
 		if _vfx_parent != null:
 			var spark_col := Color(1.0, 0.90, 0.35) if is_crit else Color(1.0, 0.55, 0.35)
 			if dmg_tag == "ice": spark_col = Color(0.55, 0.95, 1.0)
 			elif dmg_tag == "acid": spark_col = Color(0.55, 1.0, 0.28)
 			elif dmg_tag == "lightning": spark_col = Color(0.65, 0.85, 1.0)
 			VfxBurst.spawn_hit_sparks(_vfx_parent, position + Vector2(0, -_sprite_height * 0.48), spark_col)
+			if is_crit:
+				VfxBurst.spawn_crit_starburst(_vfx_parent, position + Vector2(0, -_sprite_height * 0.52))
 
 	if _vfx_parent != null and _game_state.show_damage_numbers():
 		if is_crit:
@@ -597,16 +641,63 @@ func take_damage(raw_dmg: float, armor_pierce: float = 0.0, dmg_tag: String = "n
 		elif dmg_tag != "dot" and dmg >= 16.0:
 			VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -_sprite_height * 0.45), "%d" % int(round(dmg)), Color(0.98, 0.96, 0.92), 16, false)
 
+	# Hybrid Frost Ballista Signature: Glacial Execute (<18% HP non-boss instant execute!)
+	if hp > 0.0 and not is_boss and source_tower != null and is_instance_valid(source_tower) and source_tower.tower_id == "frost_ballista":
+		if hp <= max_hp * 0.18:
+			hp = 0.0
+			if _vfx_parent != null:
+				VfxBurst.spawn_ring(_vfx_parent, position + Vector2(0, -24.0), 86.0, Color(0.45, 0.96, 1.0, 0.96), 0.36, 5.5)
+				VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -_sprite_height - 20.0), Loc.t("BUZUL İNFAZI!", "GLACIAL EXECUTE!"), Color(0.52, 0.96, 1.0), 19, true)
+			if _audio_ref == null and is_inside_tree():
+				_audio_ref = get_tree().get_first_node_in_group("audio_mgr") as AudioManager
+			if _audio_ref != null:
+				_audio_ref.play("hybrid_proc", -8.0, 0.08)
+
 	if hp <= 0.0:
+		# Region 4 Undead Reanimation: rises ONCE with revive_hp_pct HP!
+		if revive_hp_pct > 0.05 and not _has_revived and not is_split_child:
+			_has_revived = true
+			hp = max_hp * revive_hp_pct
+			stun_timer = 0.45
+			_spawn_t = 0.28
+			if _vfx_parent != null:
+				VfxBurst.spawn_ring(_vfx_parent, position, 84.0, Color(0.28, 0.98, 0.52, 0.95), 0.42, 5.0)
+				VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -_sprite_height - 14.0), Loc.t("DİRİLDİ!", "REANIMATED!"), Color(0.36, 1.0, 0.58), 18, true)
+			if _audio_ref == null and is_inside_tree():
+				_audio_ref = get_tree().get_first_node_in_group("audio_mgr") as AudioManager
+			if _audio_ref != null:
+				_audio_ref.play("undead_revive", -6.0, 0.08)
+			return dmg
+
 		is_dead = true
+		# Hybrid Acid Inferno Signature: Chain Chemical Detonation when dying with Acid + Burn!
+		if acid_timer > 0.0 and burn_timer > 0.0 and is_inside_tree():
+			var src_tw: TowerEntity = source_tower as TowerEntity
+			var has_ai: bool = (src_tw != null and is_instance_valid(src_tw) and src_tw.tower_id == "acid_inferno")
+			if not has_ai:
+				for tw_n in get_tree().get_nodes_in_group("towers"):
+					if tw_n is TowerEntity and tw_n.tower_id == "acid_inferno":
+						has_ai = true
+						break
+			if has_ai:
+				var det_dmg := clampf(max_hp * 0.25, 45.0, 950.0)
+				if _vfx_parent != null:
+					VfxBurst.spawn_ring(_vfx_parent, position, 150.0, Color(0.68, 1.0, 0.22, 0.95), 0.38, 6.0)
+					VfxBurst.spawn_fire_explosion(_vfx_parent, position, 0.95)
+					VfxBurst.spawn_popup(_vfx_parent, position + Vector2(0, -_sprite_height - 22.0), Loc.t("ZİNCİR İNFİLAK!", "CHAIN BLAST!"), Color(0.76, 1.0, 0.26), 18, true)
+				for en_n in get_tree().get_nodes_in_group("enemies"):
+					if en_n is EnemyEntity and en_n != self and not en_n.is_dead and en_n.position.distance_to(position) <= 150.0:
+						en_n.take_damage(det_dmg, 0.85, "fire", false, 0.0, source_tower)
+
 		var reward := maxi(1, int(round(float(gold_reward) * _game_state.gold_mult)))
 		if _vfx_parent != null:
-			var dcol := Color(1.0, 0.88, 0.24) if is_golden else Color(1.0, 0.54, 0.14)
+			var dcol := Color(1.0, 0.88, 0.24) if is_golden else (Color(0.32, 0.98, 0.56) if boss_skill == "lich_phylactery" or revive_hp_pct > 0.0 else Color(1.0, 0.54, 0.14))
 			if not is_golden:
 				if slow_timer > 0.0: dcol = Color(0.36, 0.92, 1.0)
 				elif acid_timer > 0.0: dcol = Color(0.48, 1.0, 0.26)
 				elif dmg_tag == "lightning": dcol = Color(0.62, 0.84, 1.0)
 			VfxBurst.spawn_death_collapse(_vfx_parent, position, _single_tex, _death_scale, _sprite.flip_h, _base_tint, _sprite_height, dcol)
+			VfxBurst.spawn_death_shatter(_vfx_parent, position + Vector2(0, -_sprite_height * 0.4), dcol, is_boss)
 			var coin_cnt := 16 if is_boss else (11 if is_golden else (6 if max_hp >= 550.0 else 3))
 			VfxBurst.spawn_gold_fountain(_vfx_parent, position, coin_cnt, is_boss or is_golden)
 			if is_golden:
@@ -618,6 +709,8 @@ func take_damage(raw_dmg: float, armor_pierce: float = 0.0, dmg_tag: String = "n
 			enemy_split_requested.emit(position, _wp_idx, _waypoints, splits_into, split_count)
 		if is_boss and _game_state.save_mgr != null:
 			_game_state.save_mgr.try_unlock_achievement("boss_slayer")
+			if enemy_id == "lich_king_boss":
+				_game_state.save_mgr.try_unlock_achievement("lich_slayer")
 		died.emit(self, reward)
 		queue_free()
 	return dmg
@@ -702,6 +795,12 @@ func _draw() -> void:
 		draw_set_transform(Vector2(0.0, 2.0), 0.0, Vector2(1.0, 0.45))
 		draw_arc(Vector2.ZERO, _sprite_height * 0.36, 0.0, TAU, 18, Color(0.48, 0.92, 1.0, 0.72), 2.8, true)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if phylactery_timer > 0.0:
+		var pp := 0.72 + 0.28 * sin(fx_t * 3.5)
+		var shield_c := Vector2(0.0, -_sprite_height * 0.48)
+		draw_circle(shield_c, _sprite_height * 0.56, Color(0.24, 0.96, 0.56, 0.20 * pp))
+		draw_arc(shield_c, _sprite_height * 0.56, 0.0, TAU, 28, Color(0.38, 1.0, 0.66, 0.92 * pp), 4.2, true)
+		draw_arc(shield_c, _sprite_height * 0.63, fx_t, fx_t + PI * 1.4, 24, Color(0.72, 0.36, 1.0, 0.80 * pp), 2.4, true)
 
 class _GroundShadow extends Node2D:
 	var radius_x: float = 20.0

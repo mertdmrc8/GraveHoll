@@ -270,6 +270,57 @@ const EXTRA_LAYOUTS: Dictionary = {
 		],
 		"pads": [Vector2(710, 741), Vector2(960, 658), Vector2(960, 1030), Vector2(1229, 878), Vector2(1831, 878), Vector2(2100, 658), Vector2(2100, 1030), Vector2(2373, 824), Vector2(1552, 598), Vector2(1555, 1085), Vector2(960, 270), Vector2(2100, 270), Vector2(960, 1418), Vector2(2130, 1418)],
 	},
+	# REGION 4: CURSED SWAMP & LICH CRYPT (5 UNIQUE MAPS!)
+	"r4_1_swamp": {
+		"built_in_base": false,
+		"castle": Vector2(2870, 895),
+		"portals": [Vector2(90, 790)],
+		"lanes": [
+			[Vector2(60, 793), Vector2(370, 740), Vector2(520, 610), Vector2(650, 390), Vector2(900, 415), Vector2(975, 620), Vector2(760, 790), Vector2(560, 960), Vector2(545, 1175), Vector2(705, 1345), Vector2(930, 1315), Vector2(1015, 1065), Vector2(1110, 895), Vector2(1355, 825), Vector2(1505, 810), Vector2(1675, 840), Vector2(1945, 760), Vector2(2040, 460), Vector2(2280, 390), Vector2(2485, 535), Vector2(2365, 800), Vector2(2100, 1005), Vector2(2055, 1245), Vector2(2265, 1370), Vector2(2475, 1265), Vector2(2585, 1020), Vector2(2745, 915), Vector2(2915, 915)],
+		],
+		"pads": [Vector2(755, 565), Vector2(765, 1145), Vector2(895, 255), Vector2(1110, 505), Vector2(1210, 645), Vector2(1210, 1090), Vector2(1140, 1380), Vector2(1870, 425), Vector2(2130, 260), Vector2(2260, 570), Vector2(1865, 995), Vector2(2260, 1155), Vector2(1815, 645), Vector2(2650, 745), Vector2(2640, 1155)],
+	},
+	"r4_2_cryptfork": {
+		"built_in_base": true,
+		"castle": Vector2(2865, 915),
+		"portals": [Vector2(395, 495), Vector2(410, 1295)],
+		"lanes": [
+			[Vector2(395, 495), Vector2(655, 565), Vector2(965, 495), Vector2(1185, 595), Vector2(1450, 825), Vector2(1785, 595), Vector2(2125, 455), Vector2(2425, 580), Vector2(2420, 800), Vector2(2140, 1030), Vector2(2120, 1275), Vector2(2380, 1365), Vector2(2625, 1185), Vector2(2785, 995), Vector2(2920, 940)],
+			[Vector2(410, 1295), Vector2(765, 1445), Vector2(1105, 1425), Vector2(1335, 1200), Vector2(1450, 825), Vector2(1785, 595), Vector2(2125, 455), Vector2(2425, 580), Vector2(2420, 800), Vector2(2140, 1030), Vector2(2120, 1275), Vector2(2380, 1365), Vector2(2625, 1185), Vector2(2785, 995), Vector2(2920, 940)],
+		],
+		"pads": [Vector2(790, 360), Vector2(1255, 430), Vector2(1745, 415), Vector2(2255, 320), Vector2(955, 695), Vector2(2175, 645), Vector2(780, 1265), Vector2(1075, 1190), Vector2(1485, 1215), Vector2(1310, 1510), Vector2(2350, 1140), Vector2(1920, 1050), Vector2(1930, 745), Vector2(2655, 850)],
+	},
+	"r4_3_bonebridges": {
+		"built_in_base": true,
+		"castle": Vector2(2860, 880),
+		"portals": [Vector2(345, 895)],
+		"lanes": [
+			[Vector2(345, 895), Vector2(800, 895), Vector2(940, 625), Vector2(1180, 515), Vector2(1500, 480), Vector2(1860, 510), Vector2(2160, 600), Vector2(2340, 895), Vector2(2900, 895)],
+			[Vector2(345, 895), Vector2(800, 895), Vector2(940, 1140), Vector2(1180, 1245), Vector2(1500, 1210), Vector2(1860, 1235), Vector2(2160, 1140), Vector2(2340, 895), Vector2(2900, 895)],
+		],
+		"pads": [Vector2(640, 695), Vector2(825, 490), Vector2(1100, 375), Vector2(1140, 710), Vector2(1005, 885), Vector2(1140, 1055), Vector2(640, 1070), Vector2(810, 1280), Vector2(1095, 1390), Vector2(2040, 375), Vector2(2320, 490), Vector2(1995, 710), Vector2(2135, 885), Vector2(1995, 1055), Vector2(2505, 695), Vector2(2505, 1070)],
+	},
+	"r4_4_misttrilane": {
+		"built_in_base": false,
+		"castle": Vector2(2865, 975),
+		"portals": [Vector2(95, 305), Vector2(95, 845), Vector2(95, 1445)],
+		"lanes": [
+			[Vector2(60, 305), Vector2(360, 345), Vector2(600, 470), Vector2(990, 405), Vector2(1230, 585), Vector2(1500, 845), Vector2(1810, 570), Vector2(2130, 385), Vector2(2425, 575), Vector2(2315, 845), Vector2(2090, 1095), Vector2(2245, 1320), Vector2(2535, 1235), Vector2(2720, 1045), Vector2(2920, 990)],
+			[Vector2(60, 845), Vector2(540, 920), Vector2(960, 845), Vector2(1260, 845), Vector2(1500, 845), Vector2(1810, 570), Vector2(2130, 385), Vector2(2425, 575), Vector2(2315, 845), Vector2(2090, 1095), Vector2(2245, 1320), Vector2(2535, 1235), Vector2(2720, 1045), Vector2(2920, 990)],
+			[Vector2(60, 1445), Vector2(390, 1410), Vector2(645, 1265), Vector2(990, 1295), Vector2(1260, 1095), Vector2(1500, 845), Vector2(1810, 570), Vector2(2130, 385), Vector2(2425, 575), Vector2(2315, 845), Vector2(2090, 1095), Vector2(2245, 1320), Vector2(2535, 1235), Vector2(2720, 1045), Vector2(2920, 990)],
+		],
+		"pads": [Vector2(465, 625), Vector2(900, 625), Vector2(1140, 675), Vector2(490, 1095), Vector2(930, 1065), Vector2(1140, 1030), Vector2(1500, 595), Vector2(1500, 1095), Vector2(2160, 595), Vector2(2045, 825), Vector2(2340, 1110), Vector2(2425, 895), Vector2(2025, 1265), Vector2(2640, 850)],
+	},
+	"r4_5_lichcitadel": {
+		"built_in_base": true,
+		"castle": Vector2(2860, 825),
+		"portals": [Vector2(425, 495), Vector2(430, 1210)],
+		"lanes": [
+			[Vector2(425, 495), Vector2(910, 495), Vector2(1230, 650), Vector2(1500, 845), Vector2(1830, 1040), Vector2(2160, 1175), Vector2(2415, 1005), Vector2(2485, 845), Vector2(2910, 845)],
+			[Vector2(430, 1210), Vector2(910, 1210), Vector2(1230, 1040), Vector2(1500, 845), Vector2(1830, 650), Vector2(2160, 515), Vector2(2415, 685), Vector2(2485, 845), Vector2(2910, 845)],
+		],
+		"pads": [Vector2(945, 320), Vector2(1240, 425), Vector2(870, 685), Vector2(870, 1045), Vector2(945, 1405), Vector2(1255, 1275), Vector2(1795, 435), Vector2(2150, 340), Vector2(2140, 685), Vector2(2140, 1020), Vector2(1825, 1215), Vector2(2150, 1365), Vector2(2670, 655), Vector2(2670, 1045)],
+	},
 }
 
 static func get_layout(layout_id: String) -> Dictionary:
@@ -442,7 +493,49 @@ const REGIONS: Array[Dictionary] = [
 		],
 	},
 	{
-		"id": "endless_siege", "index": 4, "name": "Sonsuz Kuşatma", "subtitle": "Sonsuz Dalga Arenası • Rekor Kır & Hayatta Kal!",
+		"id": "region_4", "index": 4, "name": "Lanetli Bataklık",
+		"subtitle": "5 Benzersiz Harita • Dirilen Ölümsüzler & Lich Kral",
+		"unlocked": true, "color": Color(0.32, 0.94, 0.56),
+		"levels": [
+			{
+				"id": "4-1", "num": 1, "name": "Zehirli Bataklık Geçidi", "unlocked": true,
+				"map": "res://assets/sprites/map_r4_1_swamp.png", "layout": "r4_1_swamp", "weather": "swamp",
+				"waves_count": 14, "start_gold": 250, "hp_mult": 1.85, "spd_mult": 1.24,
+				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region4",
+				"desc": "4 derin sisli viraj! Öldükten sonra dirilen Veba Gulyabanilerine dikkat!"
+			},
+			{
+				"id": "4-2", "num": 2, "name": "Lanetli Mezar Çatalı", "unlocked": true,
+				"map": "res://assets/sprites/map_r4_2_cryptfork.png", "layout": "r4_2_cryptfork", "weather": "swamp",
+				"waves_count": 16, "start_gold": 285, "hp_mult": 1.40, "spd_mult": 1.16,
+				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region4",
+				"desc": "Çift kript kapısı merkez mezar meydanında birleşiyor! Hayaletler uçuyor!"
+			},
+			{
+				"id": "4-3", "num": 3, "name": "Kemik Köprüleri", "unlocked": true,
+				"map": "res://assets/sprites/map_r4_3_bonebridges.png", "layout": "r4_3_bonebridges", "weather": "swamp",
+				"waves_count": 16, "start_gold": 300, "hp_mult": 1.24, "spd_mult": 1.14,
+				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region4",
+				"desc": "Zehirli nehir üstünde çift kemik köprüsü! Kript Golemleri kuleleri lanetliyor!"
+			},
+			{
+				"id": "4-4", "num": 4, "name": "Üçlü Kript Geçidi", "unlocked": true,
+				"map": "res://assets/sprites/map_r4_4_misttrilane.png", "layout": "r4_4_misttrilane", "weather": "swamp",
+				"waves_count": 18, "start_gold": 325, "hp_mult": 1.42, "spd_mult": 1.16,
+				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region4",
+				"desc": "3 sisli bataklık geçidi parlayan rün dairesinde buluşuyor!"
+			},
+			{
+				"id": "4-5", "num": 5, "name": "Lich Kral'ın Kalesi", "unlocked": true,
+				"map": "res://assets/sprites/map_r4_5_lichcitadel.png", "layout": "r4_5_lichcitadel", "weather": "swamp",
+				"waves_count": 20, "start_gold": 355, "hp_mult": 1.32, "spd_mult": 1.14,
+				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region4",
+				"desc": "Çift kurukafa kapısı & X-köprü! 3 fazlı LICH KRAL Boss finali!"
+			},
+		],
+	},
+	{
+		"id": "endless_siege", "index": 5, "name": "Sonsuz Kuşatma", "subtitle": "4 Sonsuz Dalga Arenası • Rekor Kır & Hayatta Kal!",
 		"unlocked": true, "endless_region": true, "color": Color(0.96, 0.72, 0.24),
 		"levels": [
 			{
@@ -464,7 +557,68 @@ const REGIONS: Array[Dictionary] = [
 				"map": "res://assets/sprites/map_r3_5_frostcitadel.png", "layout": "r3_5_frostcitadel", "weather": "snow",
 				"waves_count": 999, "start_gold": 300, "hp_mult": 1.26, "spd_mult": 1.14,
 				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region3",
-				"desc": "Bitmeyen Buzul Trolü & Buz Kralı baskını! En zorlu sonsuz arena!"
+				"desc": "Bitmeyen Buzul Trolü & Buz Kralı baskını! Donmuş zirvede hayatta kal!"
+			},
+			{
+				"id": "E-4", "num": 4, "name": "Bataklık Sonsuz", "unlocked": true, "endless": true, "endless_slot": 3,
+				"map": "res://assets/sprites/map_r4_5_lichcitadel.png", "layout": "r4_5_lichcitadel", "weather": "swamp",
+				"waves_count": 999, "start_gold": 330, "hp_mult": 1.28, "spd_mult": 1.14,
+				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region4",
+				"desc": "Bitmeyen Ölümsüz & Lich Kral akını! En karanlık sonsuz arena!"
+			},
+		],
+	},
+	{
+		"id": "challenge_mode", "index": 6, "name": "Meydan Okuma", "subtitle": "6 Özel Kurallı Görev • Her Görev +3 Bonus Yıldız & Madalya!",
+		"unlocked": true, "challenge_region": true, "color": Color(0.96, 0.36, 0.62),
+		"levels": [
+			{
+				"id": "C-1", "num": 1, "name": "Elemental İmtihan", "unlocked": true, "challenge_id": "elem_only",
+				"map": "res://assets/sprites/map_r1_3_orccamp.png", "layout": "r1_3_orccamp", "weather": "storm",
+				"waves_count": 12, "start_gold": 215, "hp_mult": 1.38, "spd_mult": 1.15,
+				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region1",
+				"rule_short": "SADECE ELEMENTAL KULELER (Ateş/Buz/Şimşek/Asit)",
+				"desc": "Sadece Ateş, Buz, Şimşek ve Asit kuleleri açık! Elemental sinerji ve hibritlerle kazan (+3★)!"
+			},
+			{
+				"id": "C-2", "num": 2, "name": "Boss Akını", "unlocked": true, "challenge_id": "boss_rush",
+				"map": "res://assets/sprites/map_r2_5_caldera.png", "layout": "r2_5_caldera", "weather": "ash",
+				"waves_count": 6, "start_gold": 520, "hp_mult": 1.05, "spd_mult": 1.08,
+				"tint": Color(1.0, 1.0, 1.0), "wave_set": "challenge_boss_rush",
+				"rule_short": "6 ARKA ARKAYA DEV BOSS DALGASI • 520g BAŞLANGIÇ",
+				"desc": "6 dalganın TAMAMI Boss savaşı! 520g başlangıç altınıyla mükemmel kombo kur (+3★)!"
+			},
+			{
+				"id": "C-3", "num": 3, "name": "Yıldırım Hızı", "unlocked": true, "challenge_id": "turbo_blitz",
+				"map": "res://assets/sprites/map_valley_fork.png", "layout": "fork", "weather": "rain",
+				"waves_count": 12, "start_gold": 195, "hp_mult": 1.28, "spd_mult": 1.52,
+				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region1",
+				"rule_short": "DÜŞMANLAR +%35 HIZLI • +%45 BONUS ALTIN",
+				"desc": "Düşmanlar fırtına gibi koşuyor ama her düşmandan +%45 altın! Buz & Sismik hayat kurtarır (+3★)!"
+			},
+			{
+				"id": "C-4", "num": 4, "name": "Ekonomi Kıskacı", "unlocked": true, "challenge_id": "economy_crunch",
+				"map": "res://assets/sprites/map_glacier.png", "layout": "glacier", "weather": "snow",
+				"waves_count": 12, "start_gold": 165, "hp_mult": 1.32, "spd_mult": 1.14,
+				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region3",
+				"rule_short": "MAKSİMUM 6 KULE • BİRLEŞTİREREK GÜÇLEN!",
+				"desc": "Sahada en fazla 6 kule bulundurabilirsin! Alt çubuktan direkt merge yaparak Sv.4'e çık (+3★)!"
+			},
+			{
+				"id": "C-5", "num": 5, "name": "Simya Ustası", "unlocked": true, "challenge_id": "hybrid_master",
+				"map": "res://assets/sprites/map_r3_5_frostcitadel.png", "layout": "r3_5_frostcitadel", "weather": "snow",
+				"waves_count": 14, "start_gold": 320, "hp_mult": 1.24, "spd_mult": 1.12,
+				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region3",
+				"rule_short": "TEMEL KULE -%25 • HİBRİT & FÜZYON +%45 HASAR!",
+				"desc": "Temel kuleler zayıf, Hibrit ve Füzyon kuleleri +%45 ölümcül! İmza yetenekleri konuştur (+3★)!"
+			},
+			{
+				"id": "C-6", "num": 6, "name": "Ölümsüz Gecesi", "unlocked": true, "challenge_id": "undead_siege",
+				"map": "res://assets/sprites/map_r4_5_lichcitadel.png", "layout": "r4_5_lichcitadel", "weather": "swamp",
+				"waves_count": 16, "start_gold": 380, "hp_mult": 1.48, "spd_mult": 1.18,
+				"tint": Color(1.0, 1.0, 1.0), "wave_set": "region4",
+				"rule_short": "ÖLÜMSÜZ KIYAMETİ • +%25 CAN • LICH KRAL!",
+				"desc": "Lanetli Bataklık'ın en acımasız ölümsüz sınavı! Lich Kral'a karşı son zafer (+3★)!"
 			},
 		],
 	},
@@ -583,86 +737,94 @@ const TOWERS: Dictionary = {
 		"sprites": ["res://assets/sprites/towers/rune_tower.png", "res://assets/sprites/towers/rune_tower.png", "res://assets/sprites/towers/rune_tower_lv3.png", "res://assets/sprites/towers/rune_tower_lv3.png"],
 		"proj_sprite": "res://assets/sprites/projectiles/arcane_spear.png", "target_height": 154.0, "proj_speed": 880.0,
 	},
-	# 8 SIGNATURE HYBRIDS (Balanced in unified 0.62..0.78 prestige efficiency band!)
+	# 8 SIGNATURE HYBRIDS (Balanced in unified 0.62..0.78 prestige efficiency band + v1.3.0 Signature Triggers & Evolved Lv.3-4 Sprites!)
 	"magma_fissure": {
 		"name": "Volkan Kulesi", "role": "Lav Şok Dalgası",
-		"desc": "HİBRİT (Ateş + Sismik): Yerden lav şok dalgası patlatır, tüm kara düşmanlarını sersemletip yakar!",
+		"desc": "HİBRİT (Ateş + Sismik): Yerden lav şok dalgası patlatır. İMZA: Her 3. darbede 4 lav ateş topu fırlatır!",
+		"sig_name": "Magma Püskürmesi", "sig_every": 3,
 		"is_hybrid": true, "recipe": ["fire_tower", "seismic_tower"], "cost": 180, "upgrade_costs": [140, 210],
 		"damage": [82.0, 134.0, 212.0, 365.0], "fire_rate": [0.78, 0.94, 1.12, 1.38], "range": [340.0, 380.0, 425.0, 485.0],
 		"stun_dur": [1.10, 1.40, 1.75, 2.20], "burn_dps": [26.0, 40.0, 62.0, 96.0], "burn_dur": 4.2,
 		"targets_air": false, "armor_pierce": 0.72, "color": Color(1.0, 0.36, 0.12), "sfx": "seismic_slam",
-		"sprites": ["res://assets/sprites/hybrids/magma_fissure.png", "res://assets/sprites/hybrids/magma_fissure.png", "res://assets/sprites/hybrids/magma_fissure.png", "res://assets/sprites/hybrids/magma_fissure.png"],
+		"sprites": ["res://assets/sprites/hybrids/magma_fissure.png", "res://assets/sprites/hybrids/magma_fissure.png", "res://assets/sprites/hybrids/magma_fissure_lv3.png", "res://assets/sprites/hybrids/magma_fissure_lv3.png"],
 		"target_height": 152.0, "proj_speed": 0.0,
 	},
 	"frost_storm": {
 		"name": "Buzul Fırtınası", "role": "Donduran Yıldırım",
-		"desc": "HİBRİT (Buz + Şimşek): Hedeften hedefe sıçrayan buz yıldırımı vurduğu herkesi dondurup çarpar!",
+		"desc": "HİBRİT (Buz + Şimşek): Sıçrayan buz yıldırımı. İMZA: Her 5. atışta gökten 165px donduran Buz Yıldırımı indirir!",
+		"sig_name": "Buz Yıldırımı", "sig_every": 5,
 		"is_hybrid": true, "recipe": ["ice_tower", "lightning_tower"], "cost": 170, "upgrade_costs": [140, 210],
 		"damage": [34.0, 56.0, 88.0, 156.0], "fire_rate": [1.08, 1.28, 1.50, 1.84], "range": [400.0, 445.0, 495.0, 565.0],
 		"chain_count": [4, 5, 7, 10], "chain_range": 250.0, "slow_factor": [0.55, 0.64, 0.70, 0.75], "slow_dur": [3.1, 3.7, 4.3, 5.1],
 		"targets_air": true, "armor_pierce": 0.78, "color": Color(0.36, 0.88, 1.0), "sfx": "lightning_zap",
-		"sprites": ["res://assets/sprites/hybrids/frost_storm.png", "res://assets/sprites/hybrids/frost_storm.png", "res://assets/sprites/hybrids/frost_storm.png", "res://assets/sprites/hybrids/frost_storm.png"],
+		"sprites": ["res://assets/sprites/hybrids/frost_storm.png", "res://assets/sprites/hybrids/frost_storm.png", "res://assets/sprites/hybrids/frost_storm_lv3.png", "res://assets/sprites/hybrids/frost_storm_lv3.png"],
 		"target_height": 156.0, "proj_speed": 0.0,
 	},
 	"plague_catapult": {
 		"name": "Veba Mancınığı", "role": "Dev Asit Kayası",
-		"desc": "HİBRİT (Mancınık + Asit): Uzun menzilden dev asit kayası atar, devasa alanda zırh eritir!",
+		"desc": "HİBRİT (Mancınık + Asit): Dev asit kayası fırlatır. İMZA: Her 3. atış yolda 4.5sn kaynayan Asit Gölü bırakır!",
+		"sig_name": "Zehirli Göl", "sig_every": 3,
 		"is_hybrid": true, "recipe": ["catapult_tower", "acid_tower"], "cost": 185, "upgrade_costs": [145, 215],
 		"damage": [126.0, 204.0, 322.0, 560.0], "fire_rate": [0.64, 0.76, 0.90, 1.10], "range": [535.0, 600.0, 670.0, 750.0],
 		"splash": 170.0, "acid_vuln": [0.50, 0.64, 0.76, 0.90], "acid_dps": [24.0, 36.0, 56.0, 86.0], "acid_dur": 6.0,
 		"targets_air": false, "armor_pierce": 0.85, "color": Color(0.45, 1.0, 0.28), "sfx": "boom",
-		"sprites": ["res://assets/sprites/hybrids/plague_catapult.png", "res://assets/sprites/hybrids/plague_catapult.png", "res://assets/sprites/hybrids/plague_catapult.png", "res://assets/sprites/hybrids/plague_catapult.png"],
+		"sprites": ["res://assets/sprites/hybrids/plague_catapult.png", "res://assets/sprites/hybrids/plague_catapult.png", "res://assets/sprites/hybrids/plague_catapult_lv3.png", "res://assets/sprites/hybrids/plague_catapult_lv3.png"],
 		"proj_sprite": "res://assets/sprites/projectiles/acid_glob.png", "target_height": 154.0, "proj_speed": 490.0,
 	},
 	"storm_ballista": {
 		"name": "Fırtına Balistası", "role": "Yıldırım Mızrağı",
-		"desc": "HİBRİT (Balista + Şimşek): Zırh delen elektrikli mızrak çarptığı hedeften yıldırım saçar! Uçanlara +60%!",
+		"desc": "HİBRİT (Balista + Şimşek): Zırh delen elektrikli mızrak (+%60 Uçan). İMZA: Her 4. ok +4 ekstra sıçrama & KESİN KRİTİK!",
+		"sig_name": "Şimşek Delici", "sig_every": 4,
 		"is_hybrid": true, "recipe": ["ballista_tower", "lightning_tower"], "cost": 185, "upgrade_costs": [145, 220],
 		"damage": [62.0, 102.0, 162.0, 285.0], "fire_rate": [0.98, 1.18, 1.40, 1.72], "range": [515.0, 575.0, 640.0, 720.0],
 		"chain_count": [3, 4, 5, 7], "chain_range": 235.0, "air_bonus": 1.60, "targets_air": true, "armor_pierce": 1.0,
 		"color": Color(0.58, 0.82, 1.0), "sfx": "ballista_shot",
-		"sprites": ["res://assets/sprites/hybrids/storm_ballista.png", "res://assets/sprites/hybrids/storm_ballista.png", "res://assets/sprites/hybrids/storm_ballista.png", "res://assets/sprites/hybrids/storm_ballista.png"],
+		"sprites": ["res://assets/sprites/hybrids/storm_ballista.png", "res://assets/sprites/hybrids/storm_ballista.png", "res://assets/sprites/hybrids/storm_ballista_lv3.png", "res://assets/sprites/hybrids/storm_ballista_lv3.png"],
 		"proj_sprite": "res://assets/sprites/projectiles/ballista_bolt.png", "target_height": 152.0, "proj_speed": 1080.0,
 	},
 	"inferno_catapult": {
 		"name": "Kıyamet Topu", "role": "Meteor Yağmuru",
-		"desc": "HİBRİT (Ateş + Mancınık): Gökten devasa yanıcı meteor fırlatır, tüm grubu küle çevirir!",
+		"desc": "HİBRİT (Ateş + Mancınık): Dev meteor fırlatır. İMZA: Her 4. meteor çarpınca 3 mini meteora bölünür!",
+		"sig_name": "Meteor Duşu", "sig_every": 4,
 		"is_hybrid": true, "recipe": ["fire_tower", "catapult_tower"], "cost": 185, "upgrade_costs": [145, 220],
 		"damage": [142.0, 232.0, 368.0, 635.0], "fire_rate": [0.60, 0.72, 0.85, 1.05], "range": [545.0, 605.0, 675.0, 760.0],
 		"splash": 180.0, "burn_dps": [30.0, 46.0, 72.0, 112.0], "burn_dur": 4.6, "targets_air": true, "armor_pierce": 0.65,
 		"color": Color(1.0, 0.44, 0.14), "sfx": "fire_shot",
-		"sprites": ["res://assets/sprites/hybrids/inferno_catapult.png", "res://assets/sprites/hybrids/inferno_catapult.png", "res://assets/sprites/hybrids/inferno_catapult.png", "res://assets/sprites/hybrids/inferno_catapult.png"],
+		"sprites": ["res://assets/sprites/hybrids/inferno_catapult.png", "res://assets/sprites/hybrids/inferno_catapult.png", "res://assets/sprites/hybrids/inferno_catapult_lv3.png", "res://assets/sprites/hybrids/inferno_catapult_lv3.png"],
 		"proj_sprite": "res://assets/sprites/projectiles/fire_meteor.png", "target_height": 154.0, "proj_speed": 510.0,
 	},
 	"frost_ballista": {
 		"name": "Ayaz Mızrağı", "role": "Donduran Ağır Ok",
-		"desc": "HİBRİT (Buz + Balista): Zırh delen dev buz oku hedefi anında dondurur ve 1.2sn kilitler!",
+		"desc": "HİBRİT (Buz + Balista): Donduran ağır ok. İMZA: Canı %18 altındaki düşmanı ANINDA İNFAZ EDER (Boss'a +%45 hasar)!",
+		"sig_name": "Buzul İnfazı", "sig_every": 0,
 		"is_hybrid": true, "recipe": ["ice_tower", "ballista_tower"], "cost": 165, "upgrade_costs": [135, 200],
 		"damage": [74.0, 120.0, 192.0, 336.0], "fire_rate": [1.04, 1.24, 1.48, 1.82], "range": [500.0, 555.0, 615.0, 695.0],
 		"splash": 96.0, "slow_factor": [0.60, 0.68, 0.72, 0.75], "slow_dur": [3.5, 4.2, 4.8, 5.5], "stun_dur": [0.95, 1.20, 1.45, 1.85],
 		"air_bonus": 1.50, "targets_air": true, "armor_pierce": 1.0, "color": Color(0.50, 0.92, 1.0), "sfx": "ballista_shot",
-		"sprites": ["res://assets/sprites/hybrids/frost_ballista.png", "res://assets/sprites/hybrids/frost_ballista.png", "res://assets/sprites/hybrids/frost_ballista.png", "res://assets/sprites/hybrids/frost_ballista.png"],
+		"sprites": ["res://assets/sprites/hybrids/frost_ballista.png", "res://assets/sprites/hybrids/frost_ballista.png", "res://assets/sprites/hybrids/frost_ballista_lv3.png", "res://assets/sprites/hybrids/frost_ballista_lv3.png"],
 		"proj_sprite": "res://assets/sprites/projectiles/ice_spear.png", "target_height": 152.0, "proj_speed": 1050.0,
 	},
 	"acid_inferno": {
 		"name": "Korozyon Ocağı", "role": "Kimyasal Patlama",
-		"desc": "HİBRİT (Asit + Ateş): Asit ve kor ateşi birleştirir, her atışta zırh eritip kimyasal patlama yapar!",
+		"desc": "HİBRİT (Asit + Ateş): Asit & ateş eritmesi. İMZA: Asitli + yanan düşman ölünce maks canının %25'i kadar ZİNCİRLEME PATLAR!",
+		"sig_name": "Zincirleme İnfilak", "sig_every": 0,
 		"is_hybrid": true, "recipe": ["acid_tower", "fire_tower"], "cost": 170, "upgrade_costs": [140, 205],
 		"damage": [74.0, 120.0, 190.0, 330.0], "fire_rate": [1.08, 1.28, 1.52, 1.86], "range": [395.0, 435.0, 480.0, 545.0],
 		"splash": 145.0, "acid_vuln": [0.46, 0.60, 0.74, 0.88], "acid_dps": [22.0, 34.0, 54.0, 84.0], "acid_dur": 5.5,
 		"burn_dps": [24.0, 38.0, 60.0, 92.0], "burn_dur": 4.2, "targets_air": true, "armor_pierce": 0.90,
 		"color": Color(0.68, 1.0, 0.22), "sfx": "acid_splash",
-		"sprites": ["res://assets/sprites/hybrids/acid_inferno.png", "res://assets/sprites/hybrids/acid_inferno.png", "res://assets/sprites/hybrids/acid_inferno.png", "res://assets/sprites/hybrids/acid_inferno.png"],
+		"sprites": ["res://assets/sprites/hybrids/acid_inferno.png", "res://assets/sprites/hybrids/acid_inferno.png", "res://assets/sprites/hybrids/acid_inferno_lv3.png", "res://assets/sprites/hybrids/acid_inferno_lv3.png"],
 		"proj_sprite": "res://assets/sprites/projectiles/acid_glob.png", "target_height": 152.0, "proj_speed": 610.0,
 	},
 	"arcane_citadel": {
 		"name": "Kadim Muhafız", "role": "Rün Aurası + Seri Atış",
-		"desc": "HİBRİT (Rün + Taş Karakol): Yakındaki kuleleri güçlendirirken kendisi de seri altın rün okları fırlatır!",
+		"desc": "HİBRİT (Rün + Taş Karakol): Yakındaki kuleleri hızlandırır. İMZA: Her 6. atışta 3'lü Altın Yaylım + 3.5sn +%25 Aşırı Yük!",
+		"sig_name": "Kadim Aşırı Yük", "sig_every": 6,
 		"is_hybrid": true, "recipe": ["rune_tower", "stone_outpost"], "cost": 155, "upgrade_costs": [130, 195],
 		"damage": [48.0, 78.0, 124.0, 215.0], "fire_rate": [2.10, 2.52, 3.04, 3.76], "range": [460.0, 515.0, 575.0, 655.0],
 		"aura_speed_bonus": [0.36, 0.54, 0.74, 1.05], "aura_crit_bonus": [0.15, 0.24, 0.34, 0.50],
 		"targets_air": true, "armor_pierce": 0.78, "color": Color(1.0, 0.86, 0.30), "sfx": "rune_pulse",
-		"sprites": ["res://assets/sprites/hybrids/arcane_citadel.png", "res://assets/sprites/hybrids/arcane_citadel.png", "res://assets/sprites/hybrids/arcane_citadel.png", "res://assets/sprites/hybrids/arcane_citadel.png"],
+		"sprites": ["res://assets/sprites/hybrids/arcane_citadel.png", "res://assets/sprites/hybrids/arcane_citadel.png", "res://assets/sprites/hybrids/arcane_citadel_lv3.png", "res://assets/sprites/hybrids/arcane_citadel_lv3.png"],
 		"proj_sprite": "res://assets/sprites/projectiles/arcane_spear.png", "target_height": 160.0, "proj_speed": 940.0,
 	},
 }
@@ -849,6 +1011,31 @@ const ENEMIES: Dictionary = {
 		"counter": "BÖLGE 3 BOSS: Kuleleri dondurur + Buz Goblini çağırır!",
 		"sprite": "res://assets/sprites/enemies/frost_king_boss.png", "anim": "res://assets/sprites/enemies_anim/frost_king_boss.png",
 	},
+	# REGION 4: CURSED SWAMP & LICH CRYPT (4 NEW UNDEAD ENEMIES = 32 TOTAL!)
+	"plague_ghoul": {
+		"name": "Veba Gulyabanisi", "hp": 210.0, "speed": 148.0, "armor": 0.14, "gold": 13, "lives": 1,
+		"revive_hp_pct": 0.45,
+		"flying": false, "boss": false, "height": 64.0, "tint": Color.WHITE, "counter": "Ateş / Ayaz Mızrağı (1 Kez DİRİLİR!)",
+		"sprite": "res://assets/sprites/enemies/plague_ghoul.png", "anim": "res://assets/sprites/enemies_anim/plague_ghoul.png",
+	},
+	"swamp_wraith": {
+		"name": "Bataklık Hayaleti", "hp": 520.0, "speed": 156.0, "armor": 0.16, "gold": 22, "lives": 2,
+		"magic_resist": 0.45, "stealth_time": 2.8,
+		"flying": true, "boss": false, "height": 76.0, "tint": Color.WHITE, "counter": "Balista / Diken Tuzağı (UÇAN + GİZLİ + Büyü Dir.!)",
+		"sprite": "res://assets/sprites/enemies/swamp_wraith.png", "anim": "res://assets/sprites/enemies_anim/swamp_wraith.png",
+	},
+	"crypt_abomination": {
+		"name": "Kript Golemi", "hp": 1550.0, "speed": 86.0, "armor": 0.44, "gold": 40, "lives": 3,
+		"disrupts_towers": true, "tower_hexer": true, "splits_into": "plague_ghoul", "split_count": 2,
+		"flying": false, "boss": false, "height": 94.0, "tint": Color.WHITE, "counter": "Asit + Kıyamet Topu (Kule Lanetler + 2 Gulyabaniye Bölünür!)",
+		"sprite": "res://assets/sprites/enemies/crypt_abomination.png", "anim": "res://assets/sprites/enemies_anim/crypt_abomination.png",
+	},
+	"lich_king_boss": {
+		"name": "Lich Kral", "hp": 9400.0, "speed": 82.0, "armor": 0.56, "magic_resist": 0.30, "gold": 320, "lives": 12,
+		"flying": false, "boss": true, "boss_skill": "lich_phylactery", "slow_resist": 0.72, "height": 130.0, "tint": Color.WHITE,
+		"counter": "BÖLGE 4 3-FAZLI BOSS: Filakteri Kalkanı (%50 Hasar Azaltma) + Ölümsüz Ordusu + Ölüm Fırtınası!",
+		"sprite": "res://assets/sprites/enemies/lich_king_boss.png", "anim": "res://assets/sprites/enemies_anim/lich_king_boss.png",
+	},
 }
 
 # ==============================================================================
@@ -925,9 +1112,43 @@ const WAVES_REGION3: Array[Dictionary] = [
 	{"title": "BUZ KRALI - BÖLGE 3 FİNALİ!", "beat": "climax", "intensity": 1.0, "groups": [{"type": "frost_king_boss", "count": 1, "interval": 1.0, "delay": 0.0}, {"type": "ice_troll", "count": 10, "interval": 1.20, "delay": 1.0}, {"type": "frost_wyrm", "count": 12, "interval": 0.86, "delay": 1.8}, {"type": "frost_lich", "count": 8, "interval": 0.90, "delay": 2.8}]},
 ]
 
+const WAVES_REGION4: Array[Dictionary] = [
+	{"title": "Dirilen Gulyabaniler", "beat": "teach", "intensity": 0.32, "groups": [{"type": "plague_ghoul", "count": 9, "interval": 0.92, "delay": 0.0}]},
+	{"title": "Mezar Yürüyüşü", "beat": "combat", "intensity": 0.48, "groups": [{"type": "plague_ghoul", "count": 8, "interval": 0.80, "delay": 0.0}, {"type": "bone_guard", "count": 7, "interval": 0.95, "delay": 1.4}]},
+	{"title": "Bataklık Hayaletleri", "beat": "combat", "intensity": 0.62, "groups": [{"type": "swamp_wraith", "count": 4, "interval": 1.35, "delay": 0.0}, {"type": "plague_ghoul", "count": 9, "interval": 0.72, "delay": 0.8}, {"type": "skeleton_mage", "count": 4, "interval": 1.30, "delay": 1.8}]},
+	{"title": "İlk Kript Golemi", "beat": "combat", "intensity": 0.72, "groups": [{"type": "crypt_abomination", "count": 2, "interval": 2.60, "delay": 0.0}, {"type": "plague_ghoul", "count": 10, "interval": 0.66, "delay": 0.8}, {"type": "swamp_wraith", "count": 3, "interval": 1.40, "delay": 1.6}]},
+	{"title": "Lanetli Pusu", "beat": "combat", "intensity": 0.78, "groups": [{"type": "crypt_abomination", "count": 3, "interval": 2.10, "delay": 0.0}, {"type": "swamp_wraith", "count": 6, "interval": 1.05, "delay": 0.9}, {"type": "shadow_goblin", "count": 10, "interval": 0.54, "delay": 1.6}]},
+	{"title": "Sisli Sessizlik", "beat": "rest", "intensity": 0.50, "groups": [{"type": "plague_ghoul", "count": 14, "interval": 0.48, "delay": 0.0}, {"type": "bone_guard", "count": 8, "interval": 0.76, "delay": 1.2}]},
+	{"title": "Hayalet Kanatları", "beat": "combat", "intensity": 0.78, "groups": [{"type": "swamp_wraith", "count": 9, "interval": 0.88, "delay": 0.0}, {"type": "dark_knight", "count": 7, "interval": 0.96, "delay": 0.8}, {"type": "frost_lich", "count": 4, "interval": 1.25, "delay": 1.6}]},
+	{"title": "Kript Duvarı", "beat": "combat", "intensity": 0.84, "groups": [{"type": "crypt_abomination", "count": 5, "interval": 1.75, "delay": 0.0}, {"type": "plague_ghoul", "count": 12, "interval": 0.52, "delay": 0.9}, {"type": "swamp_wraith", "count": 6, "interval": 0.95, "delay": 1.6}]},
+	{"title": "Zehirli Fısıltı", "beat": "rest", "intensity": 0.54, "groups": [{"type": "plague_ghoul", "count": 16, "interval": 0.42, "delay": 0.0}, {"type": "shadow_goblin", "count": 12, "interval": 0.46, "delay": 1.0}]},
+	{"title": "Nekromanser Konseyi", "beat": "climax", "intensity": 0.92, "groups": [{"type": "necromancer_lord", "count": 2, "interval": 3.5, "delay": 0.0}, {"type": "crypt_abomination", "count": 5, "interval": 1.60, "delay": 0.8}, {"type": "swamp_wraith", "count": 8, "interval": 0.88, "delay": 1.5}]},
+	{"title": "Ölümsüz Sürüsü", "beat": "rest", "intensity": 0.58, "groups": [{"type": "plague_ghoul", "count": 20, "interval": 0.34, "delay": 0.0}, {"type": "swamp_wraith", "count": 6, "interval": 0.92, "delay": 1.2}]},
+	{"title": "Karanlık İttifak", "beat": "combat", "intensity": 0.84, "groups": [{"type": "crypt_abomination", "count": 7, "interval": 1.45, "delay": 0.0}, {"type": "frost_wyrm", "count": 8, "interval": 0.96, "delay": 0.9}, {"type": "dark_knight", "count": 8, "interval": 0.82, "delay": 1.8}]},
+	{"title": "Gölge Fırtınası", "beat": "combat", "intensity": 0.86, "groups": [{"type": "swamp_wraith", "count": 12, "interval": 0.72, "delay": 0.0}, {"type": "frost_lich", "count": 8, "interval": 0.90, "delay": 0.8}, {"type": "plague_ghoul", "count": 16, "interval": 0.38, "delay": 1.6}]},
+	{"title": "Mezar Sessizliği", "beat": "rest", "intensity": 0.56, "groups": [{"type": "dark_knight", "count": 10, "interval": 0.75, "delay": 0.0}, {"type": "plague_ghoul", "count": 16, "interval": 0.40, "delay": 1.0}]},
+	{"title": "Kript Efendileri", "beat": "climax", "intensity": 0.95, "groups": [{"type": "necromancer_lord", "count": 2, "interval": 3.2, "delay": 0.0}, {"type": "crypt_abomination", "count": 8, "interval": 1.35, "delay": 0.8}, {"type": "swamp_wraith", "count": 10, "interval": 0.78, "delay": 1.6}]},
+	{"title": "Veba Dalgası", "beat": "rest", "intensity": 0.60, "groups": [{"type": "plague_ghoul", "count": 24, "interval": 0.28, "delay": 0.0}, {"type": "iron_juggernaut", "count": 7, "interval": 1.15, "delay": 1.0}]},
+	{"title": "Lanetli Lejyon", "beat": "combat", "intensity": 0.88, "groups": [{"type": "crypt_abomination", "count": 9, "interval": 1.25, "delay": 0.0}, {"type": "crimson_wyvern", "count": 10, "interval": 0.88, "delay": 0.9}, {"type": "swamp_wraith", "count": 10, "interval": 0.76, "delay": 1.8}]},
+	{"title": "Ruh Çağırma", "beat": "combat", "intensity": 0.90, "groups": [{"type": "swamp_wraith", "count": 14, "interval": 0.68, "delay": 0.0}, {"type": "magma_golem", "count": 6, "interval": 1.50, "delay": 0.9}, {"type": "plague_ghoul", "count": 18, "interval": 0.34, "delay": 1.8}]},
+	{"title": "Kral'ın Muhafızları", "beat": "rest", "intensity": 0.60, "groups": [{"type": "crypt_abomination", "count": 7, "interval": 1.30, "delay": 0.0}, {"type": "plague_ghoul", "count": 20, "interval": 0.34, "delay": 1.0}]},
+	{"title": "LICH KRAL - BÖLGE 4 FİNALİ!", "beat": "climax", "intensity": 1.0, "groups": [{"type": "lich_king_boss", "count": 1, "interval": 1.0, "delay": 0.0}, {"type": "crypt_abomination", "count": 7, "interval": 1.45, "delay": 1.0}, {"type": "swamp_wraith", "count": 12, "interval": 0.78, "delay": 1.8}, {"type": "plague_ghoul", "count": 18, "interval": 0.38, "delay": 2.8}]},
+]
+
+const WAVES_CHALLENGE_BOSS_RUSH: Array[Dictionary] = [
+	{"title": "BOSS 1: Nekromanser Lordu", "beat": "climax", "intensity": 0.86, "groups": [{"type": "necromancer_lord", "count": 1, "interval": 1.0, "delay": 0.0}, {"type": "bone_guard", "count": 8, "interval": 0.75, "delay": 0.8}]},
+	{"title": "BOSS 2: Ork Savaş Şefi", "beat": "climax", "intensity": 0.90, "groups": [{"type": "orc_warlord_boss", "count": 1, "interval": 1.0, "delay": 0.0}, {"type": "berserker_orc", "count": 8, "interval": 0.72, "delay": 0.9}]},
+	{"title": "BOSS 3: Volkan Lordu", "beat": "climax", "intensity": 0.93, "groups": [{"type": "volcano_overlord", "count": 1, "interval": 1.0, "delay": 0.0}, {"type": "obsidian_brute", "count": 5, "interval": 1.30, "delay": 1.0}]},
+	{"title": "BOSS 4: Buz Kralı", "beat": "climax", "intensity": 0.95, "groups": [{"type": "frost_king_boss", "count": 1, "interval": 1.0, "delay": 0.0}, {"type": "frost_wyrm", "count": 6, "interval": 0.95, "delay": 1.0}]},
+	{"title": "BOSS 5: Lich Kral", "beat": "climax", "intensity": 0.98, "groups": [{"type": "lich_king_boss", "count": 1, "interval": 1.0, "delay": 0.0}, {"type": "swamp_wraith", "count": 6, "interval": 0.90, "delay": 1.0}]},
+	{"title": "FİNAL: İKİZ EFSANE BOSS!", "beat": "climax", "intensity": 1.0, "groups": [{"type": "volcano_overlord", "count": 1, "interval": 1.0, "delay": 0.0}, {"type": "lich_king_boss", "count": 1, "interval": 1.0, "delay": 3.5}, {"type": "crypt_abomination", "count": 4, "interval": 1.50, "delay": 1.4}]},
+]
+
 static func get_waves_for(wave_set: String) -> Array[Dictionary]:
 	if wave_set == "region2": return WAVES_REGION2
 	if wave_set == "region3": return WAVES_REGION3
+	if wave_set == "region4": return WAVES_REGION4
+	if wave_set == "challenge_boss_rush": return WAVES_CHALLENGE_BOSS_RUSH
 	return WAVES
 
 static func get_wave_config(wave_set: String, wave_idx_0: int, is_endless: bool = false) -> Dictionary:
@@ -956,7 +1177,7 @@ static func get_wave_config(wave_set: String, wave_idx_0: int, is_endless: bool 
 			if bool(ENEMIES[g2["type"]].get("boss", false)):
 				has_boss = true
 		if not has_boss:
-			var btype := "frost_king_boss" if wave_set == "region3" else ("volcano_lord_boss" if wave_set == "region2" else "orc_warlord_boss")
+			var btype := "lich_king_boss" if wave_set == "region4" else ("frost_king_boss" if wave_set == "region3" else ("volcano_overlord" if wave_set == "region2" else "orc_warlord_boss"))
 			new_groups.insert(0, {"type": btype, "count": 1, "interval": 1.0, "delay": 0.0})
 	return {
 		"title": "%s #%d" % [Loc.t("SONSUZ KUŞATMA", "ENDLESS SIEGE"), wave_idx_0 + 1],
@@ -984,6 +1205,8 @@ static func get_enemy_trait_badges(ecfg: Dictionary) -> Array[Dictionary]:
 		out.append({"label": Loc.t("▲ Uçar", "▲ Flying"), "col": Color(0.48, 0.92, 1.0)})
 	if bool(ecfg.get("berserk_sprint", false)):
 		out.append({"label": Loc.t("» Depar", "» Sprint"), "col": Color(1.0, 0.50, 0.30)})
+	if float(ecfg.get("revive_hp_pct", 0.0)) > 0.05:
+		out.append({"label": Loc.t("✚ Dirilir", "✚ Revives"), "col": Color(0.36, 0.98, 0.58)})
 	return out
 
 const RARITIES: Dictionary = {

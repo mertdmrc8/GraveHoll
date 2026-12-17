@@ -313,6 +313,67 @@ func _run_suite() -> void:
 	var end_w25: Dictionary = GameData.get_wave_config("region1", 24, true)
 	_check(not end_w25.get("groups", []).is_empty(), "E7: Endless Siege generates procedural Wave 25 cleanly")
 
+	print("\n[QA 11] v1.3.0 Expansion (Region 4, Lich King 3-Phase, Undead Revive, Hybrid Signature, Challenges, Ambients)")
+	game._on_level_selected(3, 4) # Region 4 Level 4-5 Lich Citadel
+	await process_frame
+	_check(game._state.current_level_id == "4-5", "R4: Loaded 4-5 Lich Kral'ın Kalesi cleanly")
+	_check(game._weather.weather_mode == "swamp", "R4: Swamp weather active on Region 4 map")
+	_check(game._audio._current_ambient_key == "swamp", "Audio: Biome ambient switched to 'swamp' loop")
+
+	# Undead Reanimation test (plague_ghoul revives once at 45% HP)
+	game._spawn_enemy("plague_ghoul", 0)
+	await process_frame
+	var ghoul: EnemyEntity = get_nodes_in_group("enemies")[0]
+	ghoul.take_damage(99999.0, 1.0, "normal", false)
+	_check(not ghoul.is_dead and ghoul._has_revived and ghoul.hp > 0.0, "R4: Plague Ghoul reanimates once on first lethal hit")
+	ghoul.take_damage(99999.0, 1.0, "normal", false)
+	_check(ghoul.is_dead, "R4: Plague Ghoul dies permanently on second lethal hit")
+
+	# Multi-phase Lich King Boss + Boss Entrance Banner test
+	game._spawn_enemy("lich_king_boss", 0)
+	await process_frame
+	var lich: EnemyEntity = null
+	for en_raw in get_nodes_in_group("enemies"):
+		if en_raw is EnemyEntity and en_raw.enemy_id == "lich_king_boss" and not en_raw.is_dead:
+			lich = en_raw
+			break
+	_check(lich != null, "R4: Spawned Lich King Boss cleanly")
+	_check(game._hud._boss_intro_panel.visible, "Boss Entrance: Dramatic banner displayed on Lich King spawn")
+	if lich != null:
+		lich.hp = lich.max_hp * 0.60
+		lich._process(0.05)
+		_check(lich._lich_phase == 2 and lich.phylactery_timer > 0.0, "R4 Boss: Lich King enters Phase 2 Phylactery Shield at <=65% HP")
+		lich.hp = lich.max_hp * 0.25
+		lich._process(0.05)
+		_check(lich._lich_phase == 3 and lich.is_enraged, "R4 Boss: Lich King enters Phase 3 Death Storm at <=30% HP")
+
+	# Evolved Hybrid Lv.3 Sprite & Signature Charge test
+	game._state.gold = 4000
+	game._try_build_tower(0, "ice_tower")
+	game._try_build_tower(1, "lightning_tower")
+	var fs_t: TowerEntity = game._pad_towers[1]
+	fs_t.apply_merge_result("frost_storm", 2, 300, "")
+	var fs_path: String = fs_t._base_sprite.texture.resource_path if fs_t._base_sprite.texture != null else ""
+	_check(fs_path.ends_with("frost_storm_lv3.png"), "Hybrids: Sv.3 Frost Storm uses NEW evolved frost_storm_lv3.png sprite")
+
+	# Challenge Mode C-1 (elem_only) & C-4 (max 6 towers) enforcement
+	game._on_level_selected(5, 0) # C-1 Elemental İmtihan
+	await process_frame
+	_check(game._state.active_challenge_id == "elem_only", "Challenge C-1: Elemental İmtihan active")
+	_check(not game._state.is_tower_allowed("stone_outpost") and game._state.is_tower_allowed("fire_tower"), "Challenge C-1: Locks non-elemental towers & allows elemental towers")
+	game._state.gold = 2000
+	game._try_build_tower(0, "stone_outpost")
+	_check(not game._pad_towers.has(0), "Challenge C-1: Blocked building disallowed stone_outpost")
+	game._try_build_tower(0, "fire_tower")
+	_check(game._pad_towers.has(0), "Challenge C-1: Built allowed fire_tower cleanly")
+
+	game._on_level_selected(5, 3) # C-4 Ekonomi Kıskacı (max 6 towers)
+	await process_frame
+	game._state.gold = 5000
+	for pi in 7:
+		game._try_build_tower(pi, "stone_outpost")
+	_check(game._pad_towers.size() == 6, "Challenge C-4: Strictly enforces max 6 active towers cap (got %d)" % game._pad_towers.size())
+
 	print("\n[QA 10] Combat Microbenchmark (Time.get_ticks_usec), Projectile Pool & Orphan Leak Gate")
 	game._on_restart_game()
 	await process_frame

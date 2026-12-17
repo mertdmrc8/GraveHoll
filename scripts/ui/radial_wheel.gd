@@ -47,9 +47,13 @@ func open_build_wheel(screen_pos: Vector2, pad_idx: int) -> void:
 	visible = true
 
 	var rad := 108.0
-	var n := GameData.TOWER_ORDER.size()
+	var allowed: Array[String] = []
+	for t_cand in GameData.TOWER_ORDER:
+		if _gs == null or _gs.is_tower_allowed(t_cand):
+			allowed.append(t_cand)
+	var n := allowed.size()
 	for i in n:
-		var tid: String = GameData.TOWER_ORDER[i]
+		var tid: String = allowed[i]
 		var cfg: Dictionary = GameData.TOWERS[tid]
 		var col: Color = cfg["color"]
 		var cost: int = int(cfg["cost"])
