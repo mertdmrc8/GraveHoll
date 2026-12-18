@@ -36,6 +36,8 @@ var _upd_status_lbl: Label
 var _upd_notes_lbl: Label
 var _upd_bar: ProgressBar
 var _upd_btn_install: Button
+var _upd_btn_cancel: Button
+var _upd_btn_browser: Button
 var _upd_btn_check: Button
 var _upd_btn_close: Button
 
@@ -162,15 +164,17 @@ func open_update_checker(auto_check: bool = true, pause_world: bool = false) -> 
 	if pause_world:
 		get_tree().paused = true
 	if _updater != null:
-		_upd_ver_lbl.text = "Mevcut Sürüm: v%s  •  GitHub: %s" % [_updater.current_version, _updater.repo_slug]
+		_upd_ver_lbl.text = Loc.t("Mevcut Sürüm: v%s  •  GitHub: %s" % [_updater.current_version, _updater.repo_slug], "Current Version: v%s  •  GitHub: %s" % [_updater.current_version, _updater.repo_slug])
 		if auto_check:
 			_updater.check_for_updates()
 		else:
-			_upd_status_lbl.text = "Güncellemeleri kontrol etmek için 'DENETLE' butonuna bas."
+			_upd_status_lbl.text = Loc.t("Güncellemeleri kontrol etmek için 'TEKRAR DENETLE' butonuna bas.", "Press 'CHECK AGAIN' to look for updates.")
 			_upd_status_lbl.add_theme_color_override("font_color", Color(0.86, 0.90, 0.96))
 			_upd_notes_lbl.text = ""
 			_upd_bar.visible = false
 			_upd_btn_install.visible = false
+			_upd_btn_cancel.visible = false
+			_upd_btn_browser.visible = true
 
 func toggle_pause_settings(in_battle: bool) -> void:
 	if _pause_overlay.visible:
@@ -558,14 +562,14 @@ func _build_update_modal() -> void:
 	_update_overlay.add_child(c)
 
 	var p := PanelContainer.new()
-	p.custom_minimum_size = Vector2(720, 500)
+	p.custom_minimum_size = Vector2(760, 520)
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	p.add_theme_stylebox_override("panel", _make_style(Color(0.08, 0.10, 0.13, 0.98), Color(0.36, 0.88, 1.0), 3, 18))
 	c.add_child(p)
 
 	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(676, 456)
+	v.custom_minimum_size = Vector2(716, 476)
 	v.add_theme_constant_override("separation", 12)
 	p.add_child(v)
 
@@ -641,24 +645,46 @@ func _build_update_modal() -> void:
 
 	var brow := HBoxContainer.new()
 	brow.alignment = BoxContainer.ALIGNMENT_CENTER
-	brow.add_theme_constant_override("separation", 12)
+	brow.add_theme_constant_override("separation", 10)
 	v.add_child(brow)
 
 	_upd_btn_install = Button.new()
-	_upd_btn_install.text = Loc.t("GÜNCELLE & YENİDEN BAŞLAT", "UPDATE & RESTART")
-	_upd_btn_install.custom_minimum_size = Vector2(260, 48)
+	_upd_btn_install.text = Loc.t("GÜNCELLE & BAŞLAT", "UPDATE & RESTART")
+	_upd_btn_install.custom_minimum_size = Vector2(215, 48)
 	_upd_btn_install.visible = false
-	_style_btn(_upd_btn_install, Color(0.16, 0.50, 0.22), Color(0.24, 0.66, 0.30), Color(0.58, 0.98, 0.48), 15)
+	_style_btn(_upd_btn_install, Color(0.16, 0.50, 0.22), Color(0.24, 0.66, 0.30), Color(0.58, 0.98, 0.48), 14)
 	_upd_btn_install.pressed.connect(func():
 		if _updater != null:
 			_updater.start_download_and_apply()
 	)
 	brow.add_child(_upd_btn_install)
 
+	_upd_btn_cancel = Button.new()
+	_upd_btn_cancel.text = Loc.t("İNDİRMEYİ İPTAL ET", "CANCEL DOWNLOAD")
+	_upd_btn_cancel.custom_minimum_size = Vector2(205, 48)
+	_upd_btn_cancel.visible = false
+	_style_btn(_upd_btn_cancel, Color(0.56, 0.20, 0.14), Color(0.74, 0.26, 0.18), Color(1.0, 0.56, 0.40), 14)
+	_upd_btn_cancel.pressed.connect(func():
+		if _updater != null:
+			_updater.cancel_download()
+	)
+	brow.add_child(_upd_btn_cancel)
+
+	_upd_btn_browser = Button.new()
+	_upd_btn_browser.text = Loc.t("TARAYICIDA İNDİR", "OPEN GITHUB")
+	_upd_btn_browser.custom_minimum_size = Vector2(165, 48)
+	_upd_btn_browser.visible = false
+	_style_btn(_upd_btn_browser, Color(0.42, 0.30, 0.12), Color(0.58, 0.42, 0.16), Color(1.0, 0.84, 0.36), 13)
+	_upd_btn_browser.pressed.connect(func():
+		if _updater != null:
+			_updater.open_releases_page()
+	)
+	brow.add_child(_upd_btn_browser)
+
 	_upd_btn_check = Button.new()
 	_upd_btn_check.text = Loc.t("TEKRAR DENETLE", "CHECK AGAIN")
-	_upd_btn_check.custom_minimum_size = Vector2(165, 48)
-	_style_btn(_upd_btn_check, Color(0.14, 0.30, 0.44), Color(0.20, 0.42, 0.62), Color(0.46, 0.88, 1.0), 14)
+	_upd_btn_check.custom_minimum_size = Vector2(155, 48)
+	_style_btn(_upd_btn_check, Color(0.14, 0.30, 0.44), Color(0.20, 0.42, 0.62), Color(0.46, 0.88, 1.0), 13)
 	_upd_btn_check.pressed.connect(func():
 		if _updater != null:
 			_updater.check_for_updates()
@@ -667,7 +693,7 @@ func _build_update_modal() -> void:
 
 	_upd_btn_close = Button.new()
 	_upd_btn_close.text = Loc.t("KAPAT", "CLOSE")
-	_upd_btn_close.custom_minimum_size = Vector2(120, 48)
+	_upd_btn_close.custom_minimum_size = Vector2(110, 48)
 	_style_btn(_upd_btn_close, Color(0.48, 0.16, 0.14), Color(0.66, 0.22, 0.18), Color(1.0, 0.52, 0.40), 14)
 	_upd_btn_close.pressed.connect(close_all)
 	brow.add_child(_upd_btn_close)
@@ -676,58 +702,83 @@ func _connect_updater_signals() -> void:
 	if _updater == null:
 		return
 	_updater.check_started.connect(func():
-		_upd_status_lbl.text = "GitHub'da yeni sürüm aranıyor..."
+		_upd_status_lbl.text = Loc.t("GitHub'da yeni sürüm aranıyor...", "Checking GitHub for updates...")
 		_upd_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
-		_upd_notes_lbl.text = "Bağlanılıyor: github.com/%s/releases/latest" % _updater.repo_slug
+		_upd_notes_lbl.text = Loc.t("Bağlanılıyor: github.com/%s/releases/latest" % _updater.repo_slug, "Connecting: github.com/%s/releases/latest" % _updater.repo_slug)
 		_upd_bar.visible = false
 		_upd_btn_install.visible = false
+		_upd_btn_cancel.visible = false
+		_upd_btn_browser.visible = false
 		_upd_btn_check.disabled = true
 	)
 	_updater.up_to_date.connect(func(ver: String):
-		_upd_status_lbl.text = "Oyun zaten en güncel sürümde! (v%s)" % ver
+		_upd_status_lbl.text = Loc.t("Oyun zaten en güncel sürümde! (v%s)" % ver, "Game is already up to date! (v%s)" % ver)
 		_upd_status_lbl.add_theme_color_override("font_color", Color(0.48, 0.98, 0.52))
-		_upd_notes_lbl.text = "Tüm yeni haritalar, kuleler ve düzeltmeler yüklü. İyi oyunlar!"
+		_upd_notes_lbl.text = Loc.t("Tüm yeni haritalar, kuleler ve düzeltmeler yüklü. İyi oyunlar!", "All latest maps, towers, and fixes are installed. Enjoy!")
 		_upd_bar.visible = false
 		_upd_btn_install.visible = false
+		_upd_btn_cancel.visible = false
+		_upd_btn_browser.visible = false
 		_upd_btn_check.disabled = false
 		_upd_btn_close.disabled = false
 	)
 	_updater.update_available.connect(func(new_v: String, cur_v: String, size_mb: float, notes: String):
-		_upd_status_lbl.text = "YENİ GÜNCELLEME BULUNDU: v%s  (%.1f MB)" % [new_v, size_mb]
+		_upd_status_lbl.text = Loc.t("YENİ GÜNCELLEME BULUNDU: v%s  (%.1f MB)" % [new_v, size_mb], "NEW UPDATE AVAILABLE: v%s  (%.1f MB)" % [new_v, size_mb])
 		_upd_status_lbl.add_theme_color_override("font_color", Color(0.46, 0.96, 1.0))
-		_upd_notes_lbl.text = "Mevcut: v%s  →  Yeni: v%s\n\n%s" % [cur_v, new_v, notes if not notes.is_empty() else "Yeni sürüm indirilmeye hazır!"]
+		_upd_notes_lbl.text = Loc.t("Mevcut: v%s  →  Yeni: v%s\n\n%s" % [cur_v, new_v, notes if not notes.is_empty() else "Yeni sürüm indirilmeye hazır!"], "Current: v%s  →  Latest: v%s\n\n%s" % [cur_v, new_v, notes if not notes.is_empty() else "Ready to download!"])
 		_upd_bar.visible = false
 		_upd_btn_install.visible = true
 		_upd_btn_install.disabled = false
+		_upd_btn_cancel.visible = false
+		_upd_btn_browser.visible = true
 		_upd_btn_check.disabled = false
 		_upd_btn_close.disabled = false
 	)
 	_updater.download_started.connect(func(new_v: String, total_mb: float):
-		_upd_status_lbl.text = "v%s indiriliyor... (%.1f MB) — Lütfen kapatma!" % [new_v, total_mb]
+		_upd_status_lbl.text = Loc.t("v%s indiriliyor... (%.1f MB) — Lütfen bekle!" % [new_v, total_mb], "Downloading v%s... (%.1f MB) — Please wait!" % [new_v, total_mb])
 		_upd_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.30))
 		_upd_bar.value = 0.0
 		_upd_bar.visible = true
-		_upd_btn_install.disabled = true
+		_upd_btn_install.visible = false
+		_upd_btn_cancel.visible = true
+		_upd_btn_cancel.disabled = false
+		_upd_btn_browser.visible = false
 		_upd_btn_check.disabled = true
 		_upd_btn_close.disabled = true
 	)
 	_updater.download_progress.connect(func(pct: float, got_mb: float, tot_mb: float):
 		_upd_bar.value = pct
-		_upd_status_lbl.text = "İndiriliyor: %%%d  (%.1f / %.1f MB)" % [int(round(pct)), got_mb, tot_mb]
+		_upd_status_lbl.text = Loc.t("İndiriliyor: %%%d  (%.1f / %.1f MB)" % [int(round(pct)), got_mb, tot_mb], "Downloading: %d%%  (%.1f / %.1f MB)" % [int(round(pct)), got_mb, tot_mb])
+	)
+	_updater.download_cancelled.connect(func():
+		_upd_status_lbl.text = Loc.t("İndirme iptal edildi.", "Download cancelled.")
+		_upd_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.78, 0.36))
+		_upd_bar.visible = false
+		_upd_btn_install.visible = not _updater.latest_download_url.is_empty()
+		_upd_btn_install.disabled = false
+		_upd_btn_cancel.visible = false
+		_upd_btn_browser.visible = true
+		_upd_btn_check.disabled = false
+		_upd_btn_close.disabled = false
 	)
 	_updater.update_ready_to_restart.connect(func(exe_path: String, new_v: String):
-		_upd_ver_lbl.text = "Mevcut Sürüm: v%s  •  GitHub: %s" % [new_v, _updater.repo_slug]
-		_upd_status_lbl.text = "v%s başarıyla indirildi! (%s)" % [new_v, exe_path.get_file()]
+		_upd_ver_lbl.text = Loc.t("Mevcut Sürüm: v%s  •  GitHub: %s" % [new_v, _updater.repo_slug], "Current Version: v%s  •  GitHub: %s" % [new_v, _updater.repo_slug])
+		_upd_status_lbl.text = Loc.t("v%s indirildi! Oyun yeniden başlatılıyor..." % new_v, "v%s downloaded! Restarting game..." % new_v)
 		_upd_status_lbl.add_theme_color_override("font_color", Color(0.48, 0.98, 0.52))
 		_upd_btn_install.visible = false
+		_upd_btn_cancel.visible = false
+		_upd_btn_browser.visible = false
 		_upd_btn_check.disabled = false
 		_upd_btn_close.disabled = false
 	)
 	_updater.error_occurred.connect(func(msg: String):
-		_upd_status_lbl.text = "Hata: " + msg
+		_upd_status_lbl.text = Loc.t("Hata: " + msg, "Error: " + msg)
 		_upd_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.42, 0.36))
 		_upd_bar.visible = false
-		_upd_btn_install.visible = false
+		_upd_btn_install.visible = not _updater.latest_download_url.is_empty()
+		_upd_btn_install.disabled = false
+		_upd_btn_cancel.visible = false
+		_upd_btn_browser.visible = true
 		_upd_btn_check.disabled = false
 		_upd_btn_close.disabled = false
 	)

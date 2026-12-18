@@ -1143,7 +1143,7 @@ func _build_main_menu_overlay(root: Control) -> void:
 	row3.add_child(b_quit)
 
 	var ver := Label.new()
-	var ver_str := ("v" + _updater.current_version) if _updater != null else "v1.3.0"
+	var ver_str := ("v" + _updater.current_version) if _updater != null else "v1.3.1"
 	ver.text = "%s • %s" % [ver_str, Loc.t("20 Harita • 32 Düşman • 8 Hibrit İmza • 6 Meydan Okuma", "20 Maps • 32 Enemies • 8 Hybrid Skills • 6 Challenges")]
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ver.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
